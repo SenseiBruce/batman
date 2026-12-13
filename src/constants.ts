@@ -209,7 +209,7 @@ export const MERCHANT_MAPPING: Record<string, string> = {
 
 // Regex Patterns
 export const REGEX_PATTERNS = {
-  AMOUNT: /(?:Rs\.?|INR|₹)\s?(\d+(?:,\d{3})*(?:\.\d{2})?)/i,
+  AMOUNT: /(?:Rs\.?|INR|₹)\s?(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i,
   DEBIT_TYPE: /(debited|spent|paid|sent|withdraw)/i,
   CREDIT_TYPE: /(credited|received|added|deposit|refund)/i,
   MERCHANT: /(?:at|to|from)\s+([A-Za-z0-9\s\&]+?)(?:\s(?:on|via|using|ref)|\.|$)/i,
