@@ -146,6 +146,14 @@ export const detectSubscriptions = (
     }
 
     const subs: Subscription[] = [];
+    const usedIds = new Set<string>();
+    // Names like "A&B" and "A B" share a slug, so number any repeat to keep ids unique.
+    const uniqueId = (base: string): string => {
+        let id = base;
+        for (let n = 2; usedIds.has(id); n++) id = `${base}-${n}`;
+        usedIds.add(id);
+        return id;
+    };
 
     for (const [merchantKey, txs] of groups) {
         const sortedAll = txs.slice().sort(byDateAsc);
@@ -169,7 +177,7 @@ export const detectSubscriptions = (
 
             seenCadences.add(cadence.name);
             subs.push({
-                id: `sub-${slug(merchantKey)}-${cadence.name}`,
+                id: uniqueId(`sub-${slug(merchantKey)}-${cadence.name}`),
                 merchant: last.merchant,
                 amount: last.amount,
                 lastPaymentDate: toDay(last.date),

@@ -104,6 +104,15 @@ describe('detectSubscriptions', () => {
     expect(subs).toEqual([]);
   });
 
+  it('gives merchants whose names share a slug different ids', () => {
+    const dates = ['2026-03-05', '2026-04-05', '2026-05-05'];
+    const subs = detect([
+      ...dates.map((d) => pay('A&B', 99, d)),
+      ...dates.map((d) => pay('A B', 149, d)),
+    ]);
+    expect(subs.map((s) => s.id).sort()).toEqual(['sub-a-b-monthly', 'sub-a-b-monthly-2']);
+  });
+
   it('skips credits, manual entries, transfers, pending items and unknown payees', () => {
     const dates = ['2026-03-05', '2026-04-05', '2026-05-05'];
     const subs = detect([
