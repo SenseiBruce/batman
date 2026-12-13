@@ -76,7 +76,7 @@ The **Android APK** workflow builds the APK on GitHub instead of committing `.ap
 git tag v2.2.0 && git push origin v2.2.0
 ```
 
-Release builds read the `VITE_*` keys from repository secrets. To get a signed release APK, add `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; without them the release carries the debug APK.
+Release builds read the `VITE_*` keys from repository secrets. To get a signed release APK, add `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; without them the release carries the debug APK. Tags fail unless the `VITE_FIREBASE_*` secrets are set. Google sign-in only works in an APK whose signing certificate SHA-1 is registered in Firebase, so register your release key's SHA-1 there (the CI debug key changes per runner).
 
 ## Environment variables
 
