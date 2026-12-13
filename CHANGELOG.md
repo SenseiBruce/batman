@@ -4,6 +4,9 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- SMS import keeps real bank alerts it used to drop: debits that end with an available balance, Paytm receipts with a link, payments to Netflix or Spotify, and payees whose names contain words like "traders" or "deals".
+- SMS amounts in lakhs (1,45,000) and with one decimal (412.5) are read correctly; dates like 2025-11-11 and 12-NOV-25 are read from the message.
+- Better payee names for UPI handles, credits, auto-debits and NEFT salary credits; anonymized bank SMS fixtures pin each format.
 - Fix the Settings About card, which two merged changes left as invalid JSX; it now shows both Copy version and Copy tagline. This had broken `npm run build` and CI on main.
 - Restore components that were duplicated during stacked PR merges, and clear the review modal timer on close.
 - Insights Days Left card can copy remaining days in the month.

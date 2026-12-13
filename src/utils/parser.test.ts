@@ -9,6 +9,10 @@ describe('parseSms', () => {
     expect(parsed!.type).toBe('debit');
   });
 
+  it('reads amounts written in lakhs', () => {
+    expect(parseSms('INR 1,45,000.00 credited to your account')!.amount).toBe(145000);
+  });
+
   it('returns null when no amount is present', () => {
     expect(parseSms('hello from the bank')).toBeNull();
   });
