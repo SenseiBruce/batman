@@ -117,7 +117,8 @@ export const SyncService = {
                 }
 
                 // Restore other data
-                const otherKeys = ['categories', 'goals', 'wishlist', 'hourly_wage', 'default_cooldown'];
+                // Same list as backupToCloud, so subscriptions come back too.
+                const otherKeys = ['categories', 'goals', 'wishlist', 'hourly_wage', 'default_cooldown', 'subscriptions'];
                 for (const key of otherKeys) {
                     const docRef = doc(db, "users", uid, "data", key);
                     const docSnap = await getDoc(docRef);

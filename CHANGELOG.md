@@ -4,6 +4,8 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Settings can restore a file made by Download local backup, with no cloud sign-in. The file is checked first, you confirm what it holds, and keys missing from it are left alone.
+- Cloud Restore now brings back subscriptions; Backup saved them but Restore skipped them.
 - Remove the seven APK files committed at the repository root (about 66 MB); APKs now come from the Android APK workflow and GitHub Releases.
 - SMS import keeps real bank alerts it used to drop: debits that end with an available balance, Paytm receipts with a link, payments to Netflix or Spotify, and payees whose names contain words like "traders" or "deals".
 - SMS amounts in lakhs (1,45,000) and with one decimal (412.5) are read correctly; dates like 2025-11-11 and 12-NOV-25 are read from the message.
