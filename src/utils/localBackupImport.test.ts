@@ -30,7 +30,7 @@ describe('parseLocalBackup', () => {
         wishlist: [],
         hourly_wage: '500',
         default_cooldown: null,
-        subscriptions: [{ id: 'sub-0' }],
+        subscriptions: [{ id: 'sub-0', merchant: 'Streamly' }],
       })
     );
     expect(result.ok).toBe(true);
@@ -43,7 +43,7 @@ describe('parseLocalBackup', () => {
   });
 
   it('leaves out keys that are null or missing so they are not wiped', () => {
-    const result = parseLocalBackup(backupText({ goals: [{ id: 'g1' }] }));
+    const result = parseLocalBackup(backupText({ goals: [{ id: 'g1', name: 'Trip' }] }));
     expect(result.ok && Object.keys(result.backup.data)).toEqual(['goals']);
   });
 
@@ -67,6 +67,19 @@ describe('parseLocalBackup', () => {
   it('rejects a list field that is not a list', () => {
     const result = parseLocalBackup(backupText({ categories: 'Food' }));
     expect(result).toEqual({ ok: false, error: "The backup's categories is not a list." });
+  });
+
+  it('rejects a list entry the app could not load, such as a null category', () => {
+    expect(
+      parseLocalBackup(backupText({ categories: [{ id: 'c1', name: 'Food' }, null] }))
+    ).toEqual({
+      ok: false,
+      error: 'Category 2 in the backup is missing its id or name.',
+    });
+    expect(parseLocalBackup(backupText({ subscriptions: [{ id: 's1' }] }))).toEqual({
+      ok: false,
+      error: 'Subscription 1 in the backup is missing its id or merchant.',
+    });
   });
 
   it('names the first broken transaction', () => {

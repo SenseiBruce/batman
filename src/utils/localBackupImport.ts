@@ -26,6 +26,21 @@ export type ParseResult =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Fields every entry of a list must have as text, so the app can load it after restore. */
+const REQUIRED_TEXT_FIELDS: Partial<Record<BackupKey, readonly string[]>> = {
+  categories: ['id', 'name'],
+  goals: ['id', 'name'],
+  wishlist: ['id', 'name'],
+  subscriptions: ['id', 'merchant'],
+};
+
+const LIST_LABELS: Partial<Record<BackupKey, string>> = {
+  categories: 'Category',
+  goals: 'Goal',
+  wishlist: 'Wishlist item',
+  subscriptions: 'Subscription',
+};
+
 const looksLikeTransaction = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value.id === 'string' &&
@@ -69,6 +84,20 @@ export function parseLocalBackup(text: string): ParseResult {
       return { ok: false, error: `The backup's ${key} is not a number.` };
     }
     data[key] = String(value);
+  }
+
+  for (const [key, fields] of Object.entries(REQUIRED_TEXT_FIELDS) as [BackupKey, string[]][]) {
+    const list = data[key] as unknown[] | undefined;
+    if (!list) continue;
+    const bad = list.findIndex(
+      (entry) => !isRecord(entry) || fields.some((field) => typeof entry[field] !== 'string')
+    );
+    if (bad !== -1) {
+      return {
+        ok: false,
+        error: `${LIST_LABELS[key]} ${bad + 1} in the backup is missing its ${fields.join(' or ')}.`,
+      };
+    }
   }
 
   const transactions = (data.transactions as unknown[] | undefined) ?? [];
