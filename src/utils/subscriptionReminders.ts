@@ -80,6 +80,24 @@ export async function scheduleSubscriptionReminder(
 }
 
 /**
+ * Reminders scheduled by the app's earlier helper had a random id and no
+ * kind, so they are recognised by their fixed title and wording instead.
+ * They are always replaced by the current ones.
+ */
+function isLegacyReminder(n: {
+  title?: string;
+  body?: string;
+  extra?: { kind?: string };
+}): boolean {
+  return (
+    !n.extra?.kind &&
+    n.title === 'Subscription Renewal' &&
+    typeof n.body === 'string' &&
+    n.body.endsWith('subscription is due tomorrow!')
+  );
+}
+
+/**
  * Make the scheduled reminders match the list: one per subscription with a
  * future reminder time, none for deleted ones. Does not ask for permission.
  * Returns how many reminders are scheduled.
@@ -97,7 +115,9 @@ export async function syncSubscriptionReminders(
 
   try {
     const { notifications } = await LocalNotifications.getPending();
-    const stale = notifications.filter((n) => n.extra?.kind === KIND && !wantedIds.has(n.id));
+    const stale = notifications.filter(
+      (n) => (n.extra?.kind === KIND || isLegacyReminder(n)) && !wantedIds.has(n.id)
+    );
     // Replace the wanted ones too, so a changed date or name is picked up.
     const toCancel = [...stale.map((n) => ({ id: n.id })), ...wanted.map((n) => ({ id: n.id }))];
     if (toCancel.length > 0) await LocalNotifications.cancel({ notifications: toCancel });

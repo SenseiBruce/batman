@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Pending = { id: number; extra?: { kind?: string } };
+type Pending = { id: number; title?: string; body?: string; extra?: { kind?: string } };
 
 const { ln, pending } = vi.hoisted(() => {
   const pending: Pending[] = [];
@@ -91,6 +91,21 @@ describe('subscription reminders', () => {
 
     await syncSubscriptionReminders([gym], NOW);
     expect(pending).toHaveLength(2);
+  });
+
+  it('replaces reminders left by the earlier helper, and only those', async () => {
+    pending.push(
+      {
+        id: 123456789,
+        title: 'Subscription Renewal',
+        body: 'Your Netflix subscription is due tomorrow!',
+      },
+      { id: 42, title: 'Something else', body: 'Not a reminder' }
+    );
+    await syncSubscriptionReminders([netflix], NOW);
+    expect(pending.map((n) => n.id).sort()).toEqual(
+      [42, subscriptionReminderId(netflix.id)].sort()
+    );
   });
 
   it('does not ask for permission when syncing', async () => {
