@@ -13,15 +13,22 @@ export class UpiService {
         upiId?: string,
         note?: string
     ): string {
-        const params = new URLSearchParams({
-            pa: upiId || '', // Payee UPI ID (optional, user can select in UPI app)
-            pn: name, // Payee name
-            am: amount.toFixed(2), // Amount
-            cu: 'INR', // Currency
-            tn: note || 'Split expense settlement' // Transaction note
-        });
+        const params = new URLSearchParams();
+        // Payee UPI ID; without it the user picks the payee in their UPI app.
+        if (upiId && upiId.trim()) params.set('pa', upiId.trim());
+        params.set('pn', name); // Payee name
+        params.set('am', amount.toFixed(2)); // Amount
+        params.set('cu', 'INR'); // Currency
+        params.set('tn', note || 'Split expense settlement'); // Transaction note
 
         return `upi://pay?${params.toString()}`;
+    }
+
+    /**
+     * Check that text looks like a UPI ID (VPA), such as name@okbank.
+     */
+    static isValidUpiId(upiId: string): boolean {
+        return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/.test(upiId.trim());
     }
 
     /**
