@@ -1,13 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { Cloud, Download, FileJson, LogOut, Upload } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Cloud, Download, FileJson, FileUp, LogOut, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CloudAuthService, User } from '../../services/cloudAuthService';
 import { SyncService } from '../../services/syncService';
 import { backupFilename, collectLocalBackup, downloadJson } from '../../utils/localBackupExport';
+import {
+  applyLocalBackup,
+  describeBackup,
+  parseLocalBackup,
+  readFileAsText,
+} from '../../utils/localBackupImport';
 
 export const BackupRestorePanel: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     CloudAuthService.getCurrentUser().then(setCurrentUser);
@@ -80,6 +87,44 @@ export const BackupRestorePanel: React.FC = () => {
     }
   };
 
+  const handleLocalFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    let text: string;
+    try {
+      text = await readFileAsText(file);
+    } catch {
+      toast.error('Could not read that file');
+      return;
+    }
+    const parsed = parseLocalBackup(text);
+    if (!parsed.ok) {
+      toast.error(parsed.error);
+      return;
+    }
+    if (
+      !confirm(
+        `Replace your data on this device with the backup (${describeBackup(parsed.backup)})? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    setIsSyncing(true);
+    try {
+      await applyLocalBackup(parsed.backup);
+      toast.success('Backup restored. Reloading...');
+      setTimeout(() => window.location.reload(), 1500);
+    } catch {
+      toast.error('Restore failed. Your data was not fully replaced.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   return (
     <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
       <h3 className="text-white font-semibold mb-3 flex items-center gap-2">
@@ -140,6 +185,23 @@ export const BackupRestorePanel: React.FC = () => {
         <FileJson className="w-4 h-4" />
         Download local backup
       </button>
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={isSyncing}
+        className="mt-2 w-full py-2 text-sm text-gray-300 hover:text-white flex items-center justify-center gap-2 border border-gray-700 rounded-lg hover:bg-gray-700/40 disabled:opacity-50"
+      >
+        <FileUp className="w-4 h-4" />
+        Restore local backup
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json,.json"
+        onChange={handleLocalFile}
+        className="hidden"
+        data-testid="local-backup-file"
+      />
     </div>
   );
 };

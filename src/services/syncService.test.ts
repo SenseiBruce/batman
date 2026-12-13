@@ -84,6 +84,21 @@ describe('SyncService', () => {
     expect(storageSet).toHaveBeenCalledWith('transactions', [{ id: 't1', amount: 10 }]);
   });
 
+  it('restores subscriptions saved by backupToCloud', async () => {
+    getCurrentUser.mockResolvedValue({ uid: 'user-1' });
+    const subs = [{ id: 'sub-0', merchant: 'Streamly', amount: 199 }];
+    getDoc.mockImplementation(async (path: string) => {
+      if (path === 'users/user-1') return { exists: () => true };
+      if (path === 'users/user-1/data/subscriptions') {
+        return { exists: () => true, data: () => ({ value: subs }) };
+      }
+      return { exists: () => false };
+    });
+
+    await expect(SyncService.restoreFromCloud()).resolves.toBe(true);
+    expect(storageSet).toHaveBeenCalledWith('subscriptions', subs);
+  });
+
   it('returns false when no cloud backup exists', async () => {
     getCurrentUser.mockResolvedValue({ uid: 'user-1' });
     getDoc.mockResolvedValue({ exists: () => false });
