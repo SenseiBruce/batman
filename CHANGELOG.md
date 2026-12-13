@@ -4,6 +4,8 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Subscriptions finds weekly, quarterly, half-yearly and yearly plans, not only monthly ones; finds a plan among one-off purchases at the same merchant; follows a price rise; and leaves out plans that stopped more than two cycles ago. Month-based plans renew on the same day of the month.
+- Subscriptions Refresh no longer deletes subscriptions you added or edited; it adds new finds and updates matching ones with newer payments.
 - SMS import keeps real bank alerts it used to drop: debits that end with an available balance, Paytm receipts with a link, payments to Netflix or Spotify, and payees whose names contain words like "traders" or "deals".
 - SMS amounts in lakhs (1,45,000) and with one decimal (412.5) are read correctly; dates like 2025-11-11 and 12-NOV-25 are read from the message.
 - Better payee names for UPI handles, credits, auto-debits and NEFT salary credits; anonymized bank SMS fixtures pin each format.
