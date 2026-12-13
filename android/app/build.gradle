@@ -7,8 +7,9 @@ android {
         applicationId "com.jarvis.expensetracker"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI passes these from the git tag (see .github/workflows/android.yml).
+        versionCode((project.findProperty("versionCode") ?: "1") as Integer)
+        versionName((project.findProperty("versionName") ?: "1.0") as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,18 +17,33 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing comes from environment variables in CI (repository secrets).
+    // Locally it falls back to app/release-key.keystore when that file exists.
+    def ciKeystore = System.getenv("ANDROID_KEYSTORE_PATH")
+    def localKeystore = file("release-key.keystore")
+    def hasReleaseKey = (ciKeystore != null && file(ciKeystore).exists()) || localKeystore.exists()
+
     signingConfigs {
         release {
-            storeFile file("release-key.keystore")
-            storePassword "password123"
-            keyAlias "batman-alias"
-            keyPassword "password123"
+            if (ciKeystore != null && file(ciKeystore).exists()) {
+                storeFile file(ciKeystore)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            } else if (localKeystore.exists()) {
+                storeFile localKeystore
+                storePassword "password123"
+                keyAlias "batman-alias"
+                keyPassword "password123"
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (hasReleaseKey) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -8,6 +8,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 - SMS amounts in lakhs (1,45,000) and with one decimal (412.5) are read correctly; dates like 2025-11-11 and 12-NOV-25 are read from the message.
 - Better payee names for UPI handles, credits, auto-debits and NEFT salary credits; anonymized bank SMS fixtures pin each format.
 - Fix the Settings About card, which two merged changes left as invalid JSX; it now shows both Copy version and Copy tagline. This had broken `npm run build` and CI on main.
+- Android APK is built in CI: pull requests get a debug APK artifact, and `v*` tags publish the APK to GitHub Releases.
 - Restore components that were duplicated during stacked PR merges, and clear the review modal timer on close.
 - Insights Days Left card can copy remaining days in the month.
 - Insights Spending Forecast can copy projected spend, budget, and daily average.
