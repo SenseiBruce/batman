@@ -308,30 +308,38 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
         <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-white font-semibold">About</h3>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(formatAppVersion());
-                  await navigator.clipboard.writeText(formatAboutTagline());
-                } catch {
-                  /* clipboard may be unavailable */
-                }
-              }}
-              className="text-xs text-teal-400 hover:text-teal-300"
-              aria-label="Copy app version"
-            >
-              Copy version
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(formatAppVersion());
+                  } catch {
+                    /* clipboard may be unavailable */
+                  }
+                }}
+                className="text-xs text-teal-400 hover:text-teal-300"
+                aria-label="Copy app version"
+              >
+                Copy version
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(formatAboutTagline());
+                  } catch {
+                    /* clipboard may be unavailable */
+                  }
+                }}
+                className="text-xs text-teal-400 hover:text-teal-300"
+                aria-label="Copy about tagline"
+              >
+                Copy tagline
+              </button>
+            </div>
           </div>
           <p className="text-sm text-gray-400">{formatAppVersion()}</p>
-          <p className="text-xs text-gray-500 mt-1">Privacy-focused, local-first expense tracking powered by Gemini.</p>
-              aria-label="Copy about tagline"
-            >
-              Copy tagline
-            </button>
-          </div>
-          <p className="text-sm text-gray-400">Jarvis Expense Tracker v1.0</p>
           <p className="text-xs text-gray-500 mt-1">{formatAboutTagline()}</p>
         </div>
       </div>
