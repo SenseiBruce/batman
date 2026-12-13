@@ -4,6 +4,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Split Bills adds up what a friend owes across all their splits. Before, only their first split counted, so friend totals and reminders could ask for too little.
 - Split Bills can send a payment reminder: Remind opens the phone's share sheet with a short message for a friend who owes you. Add your UPI ID once and the message carries a UPI link with the amount filled in.
 - UPI links leave out an empty payee instead of sending `pa=`.
 - Subscriptions finds weekly, quarterly, half-yearly and yearly plans, not only monthly ones; finds a plan among one-off purchases at the same merchant; follows a price rise; and leaves out plans that stopped more than two cycles ago. Month-based plans renew on the same day of the month.

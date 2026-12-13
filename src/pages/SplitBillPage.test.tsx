@@ -48,6 +48,7 @@ const split: SplitExpense = {
     { id: 'f2', name: 'Dev', amount: 450, paid: true },
   ],
 };
+const extraSplits: SplitExpense[] = [];
 const friends: Friend[] = [
   { id: 'f1', name: 'Asha Rao', totalOwed: 450, totalOwing: 0, addedDate: '2026-08-01' },
   { id: 'f3', name: 'Mira', totalOwed: 0, totalOwing: 200, addedDate: '2026-08-01' },
@@ -55,7 +56,7 @@ const friends: Friend[] = [
 
 vi.mock('../services/splitStorageService', () => ({
   SplitStorageService: {
-    getSplitExpenses: vi.fn(async () => [split]),
+    getSplitExpenses: vi.fn(async () => [split, ...extraSplits]),
     getFriends: vi.fn(async () => friends),
     updateSplitExpense: vi.fn(),
     updateFriendBalances: vi.fn(),
@@ -68,6 +69,7 @@ describe('SplitBillPage reminders', () => {
   beforeEach(() => {
     store.clear();
     shareText.mockClear();
+    extraSplits.length = 0;
     toast.success.mockClear();
     toast.error.mockClear();
   });
@@ -109,5 +111,21 @@ describe('SplitBillPage reminders', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Friends/ }));
     expect(await screen.findByRole('button', { name: 'Remind Asha Rao' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remind Mira' })).toBeNull();
+  });
+
+  it('reminds a friend of every unpaid share, not only the first split', async () => {
+    extraSplits.push({
+      ...split,
+      id: 's2',
+      transactionId: 't2',
+      totalAmount: 600,
+      notes: 'Cab',
+      participants: [{ id: 'p-new', name: 'Asha Rao', amount: 300, paid: false }],
+    });
+    render(<SplitBillPage onCreateSplit={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Friends/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remind Asha Rao' }));
+    await waitFor(() => expect(shareText).toHaveBeenCalled());
+    expect(shareText.mock.calls[0][0]).toContain('₹750');
   });
 });

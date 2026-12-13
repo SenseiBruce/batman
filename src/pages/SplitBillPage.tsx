@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { SplitExpense, Friend } from '../types';
 import { SplitStorageService } from '../services/splitStorageService';
 import { SplitService } from '../services/splitService';
@@ -8,6 +8,7 @@ import { SecureStorageService } from '../services/secureStorageService';
 import { UpiService } from '../services/upiService';
 import { shareText } from '../services/shareService';
 import { buildPaymentReminder, MY_UPI_ID_KEY } from '../utils/paymentReminder';
+import { computeFriendBalances } from '../utils/friendBalances';
 import toast from 'react-hot-toast';
 
 type RemindFn = (name: string, amount: number, note?: string) => void;
@@ -74,9 +75,12 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
         if (outcome === 'failed') toast.error('Could not open sharing on this device.');
     };
 
+    // Balances come from the current splits, so they and the reminders stay right
+    // even when the saved totals are out of date.
+    const friendsWithBalances = useMemo(() => computeFriendBalances(splits, friends), [splits, friends]);
     const unsettledSplits = SplitService.getUnsettledSplits(splits);
-    const totalOwed = SplitService.getTotalOwed(friends);
-    const totalOwing = SplitService.getTotalOwing(friends);
+    const totalOwed = SplitService.getTotalOwed(friendsWithBalances);
+    const totalOwing = SplitService.getTotalOwing(friendsWithBalances);
 
     return (
         <div className="pb-24 pt-6 px-4 max-w-lg mx-auto">
@@ -217,7 +221,7 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                             <p className="text-gray-500 text-sm">Add friends to split bills with them</p>
                         </div>
                     ) : (
-                        friends.map(friend => (
+                        friendsWithBalances.map(friend => (
                             <FriendCard key={friend.id} friend={friend} onRemind={handleRemind} />
                         ))
                     )}
