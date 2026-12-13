@@ -14,7 +14,11 @@ import {
   deleteSubscription,
   addSubscription,
 } from '../services/subscriptionStorageService';
-import { scheduleSubscriptionReminder } from '../utils/notify';
+import {
+  cancelSubscriptionReminder,
+  scheduleSubscriptionReminder,
+  syncSubscriptionReminders,
+} from '../utils/subscriptionReminders';
 import { formatSubscriptionSummary } from '../utils/subscriptionSummary';
 
 interface SubscriptionsProps {
@@ -39,13 +43,13 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
   useEffect(() => {
     const load = async () => {
       const stored = await getSubscriptions();
-      if (stored.length > 0) {
-        setSubs(stored);
-      } else {
-        const detected = detectSubscriptions(transactions);
-        setSubs(detected);
-        await setSubscriptions(detected);
+      let list = stored;
+      if (stored.length === 0) {
+        list = detectSubscriptions(transactions);
+        await setSubscriptions(list);
       }
+      setSubs(list);
+      syncSubscriptionReminders(list).catch(() => undefined);
     };
     load();
   }, [transactions]);
@@ -88,7 +92,7 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
     await updateSubscription(updated);
     setSubs((prev) => prev.map((s) => (s.id === editingId ? updated : s)));
     setEditingId(null);
-    scheduleSubscriptionReminder(updated.merchant, updated.nextDueDate);
+    scheduleSubscriptionReminder(updated).catch(() => undefined);
   };
 
   const startAdd = () => {
@@ -127,13 +131,14 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
     await addSubscription(newSub);
     setSubs((prev) => [...prev, newSub]);
     setIsAdding(false);
-    scheduleSubscriptionReminder(newSub.merchant, newSub.nextDueDate);
+    scheduleSubscriptionReminder(newSub).catch(() => undefined);
   };
 
   const removeSub = async (id: string) => {
     if (!window.confirm('Delete this subscription?')) return;
     await deleteSubscription(id);
     setSubs((prev) => prev.filter((s) => s.id !== id));
+    cancelSubscriptionReminder(id).catch(() => undefined);
   };
 
   // Keep what the user added or edited; only add new finds and newer payments.
@@ -141,6 +146,7 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
     const merged = mergeDetectedSubscriptions(subs, detectSubscriptions(transactions));
     setSubs(merged);
     await setSubscriptions(merged);
+    syncSubscriptionReminders(merged).catch(() => undefined);
   };
 
   const copySummary = async () => {
