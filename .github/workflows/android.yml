@@ -1,0 +1,151 @@
+name: Android APK
+
+# Builds the Android APK in CI instead of committing APK files to the repo.
+# - Pull requests and pushes to main: build a debug APK and attach it to the run.
+# - Tags like v2.2.0: build the APK and publish it to a GitHub Release.
+#
+# Optional repository secrets:
+#   VITE_FIREBASE_* / VITE_GEMINI_API_KEY / VITE_SENTRY_DSN  real keys for release builds
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD                  sign a release APK
+# Without the keystore secrets, tags publish the debug APK.
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - 'vite.config.ts'
+      - 'index.html'
+      - 'tsconfig.json'
+      - 'tailwind.config.*'
+      - 'postcss.config.*'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the GitHub Release on tags
+    env:
+      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || 'ci-placeholder' }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN || 'ci-placeholder.firebaseapp.com' }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'ci-placeholder' }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET || 'ci-placeholder.appspot.com' }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID || '0' }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID || 'ci-placeholder' }}
+      VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
+      VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+      VITE_DEBUG: 'false'
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Version from tag
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name="0.0.0-ci.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          # Monotonic version code so each CI build installs over the last.
+          echo "code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
+      - name: Require real Firebase config for releases
+        if: github.ref_type == 'tag'
+        env:
+          FIREBASE_KEY_SECRET: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          FIREBASE_APP_SECRET: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          if [[ -z "$FIREBASE_KEY_SECRET" || -z "$FIREBASE_APP_SECRET" ]]; then
+            echo "::error::Add the VITE_FIREBASE_* repository secrets before tagging a release; placeholder values would ship an APK whose sign-in and cloud backup cannot work."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Decode signing key
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          task=assembleDebug
+          if [[ "$HAS_KEYSTORE" == "true" ]]; then task=assembleRelease; fi
+          ./gradlew "$task" --no-daemon --stacktrace \
+            -PversionName="${{ steps.version.outputs.name }}" \
+            -PversionCode="${{ steps.version.outputs.code }}"
+
+      - name: Collect APK
+        id: apk
+        run: |
+          src=$(find android/app/build/outputs/apk -name '*.apk' | head -n 1)
+          test -n "$src"
+          out="jarvis-expense-tracker-${{ steps.version.outputs.name }}.apk"
+          cp "$src" "$out"
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+          ls -l "$out"
+
+      - name: Upload APK to the run
+        uses: actions/upload-artifact@v5
+        with:
+          name: jarvis-apk-${{ steps.version.outputs.name }}
+          path: ${{ steps.apk.outputs.file }}
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.file }}" \
+            --title "Jarvis Expense Tracker $GITHUB_REF_NAME" \
+            --generate-notes

@@ -5,6 +5,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 ## Unreleased
 
 - Fix the Settings About card, which two merged changes left as invalid JSX; it now shows both Copy version and Copy tagline. This had broken `npm run build` and CI on main.
+- Android APK is built in CI: pull requests get a debug APK artifact, and `v*` tags publish the APK to GitHub Releases.
 - Restore components that were duplicated during stacked PR merges, and clear the review modal timer on close.
 - Insights Days Left card can copy remaining days in the month.
 - Insights Spending Forecast can copy projected spend, budget, and daily average.
