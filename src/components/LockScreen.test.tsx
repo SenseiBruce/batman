@@ -93,3 +93,20 @@ describe('LockScreen', () => {
     await waitFor(() => expect(onUnlock).toHaveBeenCalled());
   });
 });
+
+describe('LockScreen when the lock settings cannot be read', () => {
+  it('stays locked and offers to try again', async () => {
+    vi.mocked(AuthService.isAvailable).mockResolvedValue(false);
+    vi.mocked(PinService.hasPin).mockRejectedValueOnce(new Error('storage down'));
+    const onUnlock = vi.fn();
+    render(<LockScreen onUnlock={onUnlock} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the lock settings.');
+    expect(onUnlock).not.toHaveBeenCalled();
+
+    vi.mocked(PinService.hasPin).mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('App PIN')).toBeTruthy();
+    expect(onUnlock).not.toHaveBeenCalled();
+  });
+});

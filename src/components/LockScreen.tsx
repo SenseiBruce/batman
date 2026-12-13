@@ -14,6 +14,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
     const [pin, setPin] = useState('');
     const [error, setError] = useState('');
     const [checking, setChecking] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
 
     const handleBiometric = useCallback(async () => {
         const success = await AuthService.authenticate();
@@ -22,25 +23,35 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
         }
     }, [onUnlock]);
 
+    const start = useCallback(async (isCancelled: () => boolean = () => false) => {
+        setLoadFailed(false);
+        let available = false;
+        let hasPin = false;
+        try {
+            [available, hasPin] = await Promise.all([
+                AuthService.isAvailable(),
+                PinService.hasPin(),
+            ]);
+        } catch {
+            // Fail closed: if the lock settings cannot be read, stay locked.
+            if (!isCancelled()) setLoadFailed(true);
+            return;
+        }
+        if (isCancelled()) return;
+        setBiometricAvailable(available);
+        setPinSet(hasPin);
+        if (available) {
+            // Auto-trigger biometrics on mount
+            await handleBiometric();
+        } else if (!hasPin) {
+            // No biometrics and no PIN: nothing to check, as before.
+            onUnlock();
+        }
+    }, [handleBiometric, onUnlock]);
+
     useEffect(() => {
         let cancelled = false;
-        const start = async () => {
-            const [available, hasPin] = await Promise.all([
-                AuthService.isAvailable(),
-                PinService.hasPin().catch(() => false),
-            ]);
-            if (cancelled) return;
-            setBiometricAvailable(available);
-            setPinSet(hasPin);
-            if (available) {
-                // Auto-trigger biometrics on mount
-                await handleBiometric();
-            } else if (!hasPin) {
-                // No biometrics and no PIN: nothing to check, as before.
-                onUnlock();
-            }
-        };
-        start();
+        start(() => cancelled);
         return () => {
             cancelled = true;
         };
@@ -82,6 +93,18 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
 
                 <h1 className="text-2xl font-bold text-white mb-2">Jarvis Locked</h1>
                 <p className="text-gray-400 mb-8">Authentication required to access your finances</p>
+
+                {loadFailed && (
+                    <div className="mb-4">
+                        <p role="alert" className="text-sm text-red-300 mb-3">Could not read the lock settings.</p>
+                        <button
+                            onClick={() => start()}
+                            className="w-full py-4 bg-gray-700 hover:bg-gray-600 text-white rounded-xl font-bold text-lg"
+                        >
+                            Try again
+                        </button>
+                    </div>
+                )}
 
                 {pinSet && (
                     <form onSubmit={handlePinSubmit} className="mb-4">
