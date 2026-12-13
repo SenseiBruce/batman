@@ -302,11 +302,17 @@ export function extractSmsDate(smsBody: string): string | null {
   return null;
 }
 
-/** Parse a raw SMS text into a Transaction object */
+/**
+ * Parse a raw SMS text into a Transaction object.
+ * Set `useAi` to ask Gemini about a message the rules leave as Other. It is
+ * off by default: SMS sync parses with rules first and then sends all unknown
+ * messages to Gemini in one batch, which is one request instead of one per SMS.
+ */
 export async function parseSmsToTransaction(
   smsBody: string,
   smsDate: string,
-  smsFrom: string
+  smsFrom: string,
+  options: { useAi?: boolean } = {}
 ): Promise<Transaction | null> {
   // ==================== FILTERING ====================
   if (!isTransactionSms(smsBody)) return null;
@@ -378,7 +384,7 @@ export async function parseSmsToTransaction(
     // 3. Smart rules
     category = smartCategorize(merchant, amount, smsBody, category);
     // 4. Gemini fallback
-    const geminiService = category === 'Other' ? await getGeminiService() : null;
+    const geminiService = category === 'Other' && options.useAi ? await getGeminiService() : null;
     if (category === 'Other' && geminiService) {
       const availableCategories = Object.keys(CATEGORY_KEYWORDS);
       try {

@@ -63,6 +63,13 @@ const SMS = 'Rs. 777 sent To Zqvx Traders On 15-08-2026 Ref GEM1. Your A/c has b
 const SMS_DATE = '2026-08-15T10:00:00.000Z';
 
 describe('smsService Gemini fallback', () => {
+  it('does not call Gemini per message unless asked, so sync can batch', async () => {
+    secure.set('gemini_api_key', 'made-up-key');
+    const tx = await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK');
+    expect(tx?.category).toBe('Other');
+    expect(categorizeTransaction).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     secure.clear();
     localStorage.clear();
@@ -72,24 +79,24 @@ describe('smsService Gemini fallback', () => {
   });
 
   it('leaves the category as Other when no key is saved', async () => {
-    const tx = await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK');
+    const tx = await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK', { useAi: true });
     expect(tx?.category).toBe('Other');
     expect(geminiCtor).not.toHaveBeenCalled();
   });
 
   it('uses the key from secure storage, where Settings saves it', async () => {
     secure.set('gemini_api_key', 'made-up-key');
-    const tx = await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK');
+    const tx = await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK', { useAi: true });
     expect(geminiCtor).toHaveBeenCalledWith('made-up-key');
     expect(tx?.category).toBe('Entertainment');
   });
 
   it('picks up a key saved after the first message was read', async () => {
-    await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK');
+    await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK', { useAi: true });
     expect(geminiCtor).not.toHaveBeenCalled();
 
     await saveGeminiKey('later-key');
-    const tx = await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK');
+    const tx = await parseSmsToTransaction(SMS, SMS_DATE, 'VM-HDFCBK', { useAi: true });
     expect(geminiCtor).toHaveBeenCalledWith('later-key');
     expect(tx?.category).toBe('Entertainment');
   });
