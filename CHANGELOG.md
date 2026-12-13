@@ -4,6 +4,9 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Bank statement import keeps each transaction on its statement day. In India it put every row on the day before, so the 1st of a month landed in the previous month.
+- Statement import reads CSV dates day-first (05/08/26 is 5 August, not 8 May), real date cells in XLSX files, and dates like 05-Aug-2026.
+- Statement import works with more banks' column names (Txn Date, Description, Particulars, Debit, Credit), and one row with a blank narration no longer fails the whole file.
 - Subscriptions finds weekly, quarterly, half-yearly and yearly plans, not only monthly ones; finds a plan among one-off purchases at the same merchant; follows a price rise; and leaves out plans that stopped more than two cycles ago. Month-based plans renew on the same day of the month.
 - Subscriptions Refresh no longer deletes subscriptions you added or edited; it adds new finds and updates matching ones with newer payments.
 - Settings can restore a file made by Download local backup, with no cloud sign-in. The file is checked first, you confirm what it holds, and keys missing from it are left alone.
