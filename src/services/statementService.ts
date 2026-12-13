@@ -143,9 +143,10 @@ export function parseStatementRows(rows: Row[], rawRows: Row[] = rows): Transact
     const type: Transaction['type'] = debit > 0 ? 'debit' : 'credit';
     const amount = debit > 0 ? debit : credit;
     const narration = text(row[columns.narration]);
-    // Midnight UTC of the statement day, as SMS import does, so the day never
-    // shifts in time zones ahead of UTC.
-    const date = `${day}T00:00:00.000Z`;
+    // Noon UTC of the statement day. Both ways the app reads a date give the
+    // statement day: the first ten characters (calendar, trends, duplicates)
+    // and the local date (Transactions), in every zone from UTC-11 to UTC+11.
+    const date = `${day}T12:00:00.000Z`;
 
     transactions.push({
       id: hashId(`${date}|${narration}|${amount}|${type}`),

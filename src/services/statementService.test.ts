@@ -87,8 +87,11 @@ describe('findStatementColumns', () => {
 describe('parseStatementRows', () => {
   it('keeps the statement day whatever the time zone', () => {
     const [first] = parseStatementRows(hdfcRows);
-    expect(first.date).toBe('2026-08-01T00:00:00.000Z');
+    expect(first.date).toBe('2026-08-01T12:00:00.000Z');
     expect(first.date.slice(0, 7)).toBe('2026-08');
+    // The local calendar day, as the Transactions screen reads it.
+    const local = new Date(first.date);
+    expect([local.getFullYear(), local.getMonth() + 1, local.getDate()]).toEqual([2026, 8, 1]);
   });
 
   it('reads debits, credits, lakh amounts, merchants and categories', () => {
@@ -153,7 +156,7 @@ describe('parseStatement', () => {
     const data = XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
 
     const [tx] = await parseStatement(fileFrom(data, 'statement.xlsx'));
-    expect(tx.date).toBe('2026-08-05T00:00:00.000Z');
+    expect(tx.date).toBe('2026-08-05T12:00:00.000Z');
     expect(tx).toMatchObject({ amount: 1200, type: 'debit', merchant: 'ZQVX MART' });
   });
 
