@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { Transaction } from '../types';
-import { detectSubscriptions, Subscription } from '../services/subscriptionService';
+import {
+  cadenceFor,
+  detectSubscriptions,
+  mergeDetectedSubscriptions,
+  Subscription,
+} from '../services/subscriptionService';
 import {
   getSubscriptions,
   setSubscriptions,
@@ -131,10 +136,11 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
     setSubs((prev) => prev.filter((s) => s.id !== id));
   };
 
+  // Keep what the user added or edited; only add new finds and newer payments.
   const refresh = async () => {
-    const detected = detectSubscriptions(transactions);
-    setSubs(detected);
-    await setSubscriptions(detected);
+    const merged = mergeDetectedSubscriptions(subs, detectSubscriptions(transactions));
+    setSubs(merged);
+    await setSubscriptions(merged);
   };
 
   const copySummary = async () => {
@@ -287,7 +293,8 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
                   <div>
                     <p className="text-white font-medium">{sub.merchant}</p>
                     <p className="text-gray-400 text-sm">
-                      ₹{sub.amount.toLocaleString()} • every {sub.frequencyDays} days
+                      ₹{sub.amount.toLocaleString()} •{' '}
+                      {cadenceFor(sub.frequencyDays)?.name ?? `every ${sub.frequencyDays} days`}
                     </p>
                   </div>
                   <div className="text-right">
