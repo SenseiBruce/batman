@@ -4,6 +4,8 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Change PIN now works. It used to report success without saving anything, and wrote both PINs to the log. The PIN is kept as a salted hash in secure storage, and after five wrong tries PIN entry pauses for 30 seconds.
+- Settings offers Set PIN when no PIN exists. The lock screen accepts the PIN, so app lock also works on phones without fingerprint or face unlock, and when biometrics are cancelled.
 - Subscriptions finds weekly, quarterly, half-yearly and yearly plans, not only monthly ones; finds a plan among one-off purchases at the same merchant; follows a price rise; and leaves out plans that stopped more than two cycles ago. Month-based plans renew on the same day of the month.
 - Subscriptions Refresh no longer deletes subscriptions you added or edited; it adds new finds and updates matching ones with newer payments.
 - Settings can restore a file made by Download local backup, with no cloud sign-in. The file is checked first, you confirm what it holds, and keys missing from it are left alone.

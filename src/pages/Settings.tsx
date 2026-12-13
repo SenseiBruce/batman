@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { AuthService } from '../services/authService';
+import { PinService } from '../services/pinService';
 import { exportSmsDebugData } from '../services/smsService';
 import { SecureStorageService } from '../services/secureStorageService';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../contexts/CurrencyContext';
@@ -30,6 +31,7 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
   const [apiKey, setApiKey] = useState('');
   const [hasBiometric, setHasBiometric] = useState(false);
   const [isAppLockEnabled, setIsAppLockEnabled] = useState(false);
+  const [hasAppPin, setHasAppPin] = useState(false);
   const { currencyCode, setCurrency } = useCurrency();
   const [hourlyWage, setHourlyWage] = useState('');
   const [defaultCooldown, setDefaultCooldown] = useState('72');
@@ -37,6 +39,7 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
   useEffect(() => {
     AuthService.isAvailable().then(setHasBiometric);
     AuthService.isEnabled().then(setIsAppLockEnabled);
+    PinService.hasPin().then(setHasAppPin).catch(() => setHasAppPin(false));
     SecureStorageService.get<string>('gemini_api_key').then((key) => {
       if (key) setApiKey(key);
     });
@@ -249,9 +252,9 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
             </div>
             <span className="text-xs text-green-400 bg-green-400/10 px-2 py-1 rounded">Active</span>
           </div>
-          {hasBiometric && (
+          {(hasBiometric || hasAppPin) && (
             <div className="flex items-center justify-between py-2 mb-2">
-              <span className="text-sm text-gray-300">Biometric App Lock</span>
+              <span className="text-sm text-gray-300">{hasBiometric ? 'Biometric App Lock' : 'App Lock (PIN)'}</span>
               <button
                 onClick={toggleAppLock}
                 className={`w-12 h-7 rounded-full transition-colors relative ${isAppLockEnabled ? 'bg-blue-600' : 'bg-gray-600'}`}
@@ -266,7 +269,7 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
             onClick={() => setShowChangePinModal(true)}
           >
             <Key className="w-4 h-4" />
-            Change PIN
+            {hasAppPin ? 'Change PIN' : 'Set PIN'}
           </button>
         </div>
 
@@ -350,7 +353,11 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
         onClose={() => setShowApiKeyModal(false)}
         onSaved={setApiKey}
       />
-      <PinChangeModal isOpen={showChangePinModal} onClose={() => setShowChangePinModal(false)} />
+      <PinChangeModal
+        isOpen={showChangePinModal}
+        onClose={() => setShowChangePinModal(false)}
+        onSaved={() => setHasAppPin(true)}
+      />
     </div>
   );
 };
