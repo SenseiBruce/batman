@@ -65,6 +65,19 @@ npm run android      # open the Capacitor Android project
 npx cap sync android # after a web build, copy dist/ into android/
 ```
 
+### Android APK releases
+
+The **Android APK** workflow builds the APK on GitHub instead of committing `.apk` files:
+
+- Every pull request and push to `main` attaches a debug APK to the workflow run (Actions → run → Artifacts).
+- Pushing a tag such as `v2.2.0` publishes the APK to a GitHub Release, with the version taken from the tag:
+
+```bash
+git tag v2.2.0 && git push origin v2.2.0
+```
+
+Release builds read the `VITE_*` keys from repository secrets. To get a signed release APK, add `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; without them the release carries the debug APK.
+
 ## Environment variables
 
 Copy `.env.example` to `.env.local` for Vite, or `.env` for Docker Compose.
