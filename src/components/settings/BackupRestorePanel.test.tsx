@@ -31,10 +31,28 @@ vi.mock('../../utils/localBackupExport', () => ({
   downloadJson: vi.fn(),
 }));
 
+vi.mock('../../utils/localBackupImport', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/localBackupImport')>();
+  return { ...actual, applyLocalBackup: vi.fn(async () => ['transactions']) };
+});
+
 import { CloudAuthService } from '../../services/cloudAuthService';
 import { SyncService } from '../../services/syncService';
 import toast from 'react-hot-toast';
 import { collectLocalBackup, downloadJson } from '../../utils/localBackupExport';
+import { applyLocalBackup } from '../../utils/localBackupImport';
+
+const backupFile = (body: string) =>
+  new File([body], 'jarvis-backup-2026-08-24.json', { type: 'application/json' });
+
+const validBackup = JSON.stringify({
+  exportedAt: '2026-08-24T00:00:00.000Z',
+  data: {
+    transactions: [
+      { id: 't1', amount: 120, type: 'debit', date: '2026-08-20T10:00:00.000Z', merchant: 'Cafe' },
+    ],
+  },
+});
 
 const signedInUser = {
   uid: 'u1',
@@ -72,5 +90,39 @@ describe('BackupRestorePanel', () => {
     await waitFor(() => expect(collectLocalBackup).toHaveBeenCalled());
     expect(downloadJson).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('restores a local backup file after confirm, without cloud sign-in', async () => {
+    vi.mocked(CloudAuthService.getCurrentUser).mockResolvedValue(null);
+    vi.mocked(applyLocalBackup).mockClear();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<BackupRestorePanel />);
+    fireEvent.change(screen.getByTestId('local-backup-file'), {
+      target: { files: [backupFile(validBackup)] },
+    });
+    await waitFor(() => expect(applyLocalBackup).toHaveBeenCalled());
+    expect(confirmSpy.mock.calls.at(-1)?.[0]).toContain('1 transaction from 2026-08-24');
+    expect(toast.success).toHaveBeenCalledWith('Backup restored. Reloading...');
+  });
+
+  it('does not restore when the user cancels', async () => {
+    vi.mocked(applyLocalBackup).mockClear();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<BackupRestorePanel />);
+    fireEvent.change(screen.getByTestId('local-backup-file'), {
+      target: { files: [backupFile(validBackup)] },
+    });
+    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
+    expect(applyLocalBackup).not.toHaveBeenCalled();
+  });
+
+  it('shows why a file is refused and writes nothing', async () => {
+    vi.mocked(applyLocalBackup).mockClear();
+    render(<BackupRestorePanel />);
+    fireEvent.change(screen.getByTestId('local-backup-file'), {
+      target: { files: [backupFile('not json')] },
+    });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This file is not valid JSON.'));
+    expect(applyLocalBackup).not.toHaveBeenCalled();
   });
 });
