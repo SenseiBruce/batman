@@ -57,8 +57,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   const [year, month] = selectedMonth.split('-').map(Number);
 
   const monthlyTransactions = transactions.filter(t => {
-    const d = new Date(t.date);
-    const matchesMonth = localMonth(d) === selectedMonth;
+    const matchesMonth = localMonth(t.date) === selectedMonth;
     const matchesCategory = !selectedCategory || t.category === selectedCategory;
     return matchesMonth && matchesCategory;
   });
@@ -67,8 +66,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   const previousMonth = shiftMonth(selectedMonth, -1);
 
   const prevMonthTransactions = transactions.filter(t => {
-    const d = new Date(t.date);
-    return localMonth(d) === previousMonth;
+    return localMonth(t.date) === previousMonth;
   });
 
   // Quick Stats Calculations
@@ -117,7 +115,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
     .filter(c => c.alertsEnabled !== false)
     .map(c => {
       const spent = transactions
-        .filter(t => t.category === c.name && t.type === 'debit' && localMonth(new Date(t.date)) === selectedMonth)
+        .filter(t => t.category === c.name && t.type === 'debit' && localMonth(t.date) === selectedMonth)
         .reduce((acc, t) => acc + t.amount, 0);
       const percentage = (spent / c.budget) * 100;
       return { ...c, spent, percentage };
@@ -128,7 +126,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   // Prepare Pie Data
   const categoryData = categories.map(cat => {
     const amount = transactions
-      .filter(t => t.category === cat.name && t.type === 'debit' && localMonth(new Date(t.date)) === selectedMonth)
+      .filter(t => t.category === cat.name && t.type === 'debit' && localMonth(t.date) === selectedMonth)
       .reduce((acc, t) => acc + t.amount, 0);
     return { name: cat.name, value: amount, color: cat.color };
   }).filter(d => d.value > 0);

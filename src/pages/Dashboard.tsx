@@ -88,8 +88,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const monthlyTransactions = transactions.filter((t) => {
-    const d = new Date(t.date);
-    const tMonth = localMonth(d);
+    const tMonth = localMonth(t.date);
     return tMonth === selectedMonth && t.type === 'debit';
   });
 

@@ -17,7 +17,7 @@ const TopMerchants: React.FC<TopMerchantsProps> = ({ transactions, selectedMonth
     const merchantMap = new Map<string, number>();
 
     transactions.forEach((t) => {
-      const tMonth = localMonth(new Date(t.date));
+      const tMonth = localMonth(t.date);
       if (tMonth === selectedMonth && t.type === 'debit') {
         const current = merchantMap.get(t.merchant) || 0;
         merchantMap.set(t.merchant, current + t.amount);

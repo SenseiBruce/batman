@@ -55,7 +55,7 @@ const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories,
     const [showExportModal, setShowExportModal] = useState(false);
 
     const filteredTransactions = transactions.filter(t => {
-        const txDate = localDay(new Date(t.date));
+        const txDate = localDay(t.date);
         const dateInRange = txDate >= startDate && txDate <= endDate;
         const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(t.category);
         return dateInRange && categoryMatch && t.type === 'debit';
@@ -79,7 +79,9 @@ const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories,
 
         const grouped: { [key: string]: number } = {};
         filteredTransactions.forEach(t => {
-            const date = new Date(t.date);
+            // Rebuild the day at local midnight so a date-only value keeps its written day.
+            const [y, m, dd] = localDay(t.date).split('-').map(Number);
+            const date = new Date(y, m - 1, dd);
             let key: string;
 
             if (groupBy === 'day') {

@@ -16,7 +16,7 @@ export const generateDailyInsight = (
 ): DailyInsight => {
     // Filter transactions for current month
     const monthTransactions = transactions.filter(t => {
-        const txMonth = localMonth(new Date(t.date));
+        const txMonth = localMonth(t.date);
         return txMonth === currentMonth && t.type === 'debit';
     });
 
@@ -24,7 +24,7 @@ export const generateDailyInsight = (
     const prevMonth = shiftMonth(currentMonth, -1);
 
     const prevMonthTransactions = transactions.filter(t => {
-        const txMonth = localMonth(new Date(t.date));
+        const txMonth = localMonth(t.date);
         return txMonth === prevMonth && t.type === 'debit';
     });
 
