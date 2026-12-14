@@ -19,6 +19,7 @@ import { AddCategoryModal } from '../components/AddCategoryModal';
 import { CategoryTransactionsModal } from '../components/CategoryTransactionsModal';
 import { DashboardQuickActions } from '../components/DashboardQuickActions';
 import { MerchantLearningService } from '../services/merchantLearningService';
+import { localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -82,13 +83,13 @@ const Dashboard: React.FC<DashboardProps> = ({
   const dailyInsight = generateDailyInsight(transactions, categories, selectedMonth);
 
   const formatMonth = (isoMonth: string) => {
-    const date = new Date(isoMonth + '-01');
+    const date = monthStart(isoMonth);
     return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   };
 
   const monthlyTransactions = transactions.filter((t) => {
     const d = new Date(t.date);
-    const tMonth = d.toISOString().slice(0, 7);
+    const tMonth = localMonth(d);
     return tMonth === selectedMonth && t.type === 'debit';
   });
 
@@ -197,9 +198,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         <div className="flex items-center justify-between bg-gray-800 p-3 rounded-xl border border-gray-700 shadow-md">
           <button
             onClick={() => {
-              const date = new Date(selectedMonth + '-01');
-              date.setMonth(date.getMonth() - 1);
-              onMonthChange(date.toISOString().slice(0, 7));
+              onMonthChange(shiftMonth(selectedMonth, -1));
             }}
             className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
           >
@@ -220,9 +219,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           <span className="font-semibold text-white">{formatMonth(selectedMonth)}</span>
           <button
             onClick={() => {
-              const date = new Date(selectedMonth + '-01');
-              date.setMonth(date.getMonth() + 1);
-              onMonthChange(date.toISOString().slice(0, 7));
+              onMonthChange(shiftMonth(selectedMonth, 1));
             }}
             className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
           >

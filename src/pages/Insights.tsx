@@ -27,6 +27,7 @@ import {
   loadInsightsChartType,
   persistInsightsChartType,
 } from '../utils/insightsChartType';
+import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface InsightsProps {
   transactions: Transaction[];
@@ -57,19 +58,17 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
 
   const monthlyTransactions = transactions.filter(t => {
     const d = new Date(t.date);
-    const matchesMonth = d.toISOString().slice(0, 7) === selectedMonth;
+    const matchesMonth = localMonth(d) === selectedMonth;
     const matchesCategory = !selectedCategory || t.category === selectedCategory;
     return matchesMonth && matchesCategory;
   });
 
   // Calculate previous month
-  const prevMonthDate = new Date(selectedMonth + '-01');
-  prevMonthDate.setMonth(prevMonthDate.getMonth() - 1);
-  const previousMonth = prevMonthDate.toISOString().slice(0, 7);
+  const previousMonth = shiftMonth(selectedMonth, -1);
 
   const prevMonthTransactions = transactions.filter(t => {
     const d = new Date(t.date);
-    return d.toISOString().slice(0, 7) === previousMonth;
+    return localMonth(d) === previousMonth;
   });
 
   // Quick Stats Calculations
@@ -100,11 +99,11 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   // Month-over-Month Comparison Data
   const monthComparisonData = [
     {
-      month: new Date(previousMonth + '-01').toLocaleDateString('en-US', { month: 'short' }),
+      month: monthStart(previousMonth).toLocaleDateString('en-US', { month: 'short' }),
       expenses: prevTotalExpenses
     },
     {
-      month: new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'short' }),
+      month: monthStart(selectedMonth).toLocaleDateString('en-US', { month: 'short' }),
       expenses: totalExpenses
     }
   ];
@@ -118,7 +117,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
     .filter(c => c.alertsEnabled !== false)
     .map(c => {
       const spent = transactions
-        .filter(t => t.category === c.name && t.type === 'debit' && new Date(t.date).toISOString().slice(0, 7) === selectedMonth)
+        .filter(t => t.category === c.name && t.type === 'debit' && localMonth(new Date(t.date)) === selectedMonth)
         .reduce((acc, t) => acc + t.amount, 0);
       const percentage = (spent / c.budget) * 100;
       return { ...c, spent, percentage };
@@ -129,7 +128,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   // Prepare Pie Data
   const categoryData = categories.map(cat => {
     const amount = transactions
-      .filter(t => t.category === cat.name && t.type === 'debit' && new Date(t.date).toISOString().slice(0, 7) === selectedMonth)
+      .filter(t => t.category === cat.name && t.type === 'debit' && localMonth(new Date(t.date)) === selectedMonth)
       .reduce((acc, t) => acc + t.amount, 0);
     return { name: cat.name, value: amount, color: cat.color };
   }).filter(d => d.value > 0);
@@ -142,9 +141,9 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   });
 
   const trendData = last7Days.map(date => {
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = localDay(date);
     const dayTotal = transactions
-      .filter(t => t.date.startsWith(dateStr) && t.type === 'debit')
+      .filter(t => localDay(t.date) === dateStr && t.type === 'debit')
       .reduce((acc, t) => acc + t.amount, 0);
     return {
       day: date.toLocaleDateString('en-US', { weekday: 'short' }),
@@ -157,7 +156,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
     .slice(0, 4);
 
   const copyMonthSummary = async () => {
-    const monthLabel = new Date(selectedMonth + '-01').toLocaleDateString('en-US', {
+    const monthLabel = monthStart(selectedMonth).toLocaleDateString('en-US', {
       month: 'long',
       year: 'numeric',
     });
@@ -209,9 +208,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
           <button
             onClick={() => {
               HapticService.selectionChanged(); // Haptic for month change
-              const date = new Date(selectedMonth + '-01');
-              date.setMonth(date.getMonth() - 1);
-              onMonthChange(date.toISOString().slice(0, 7));
+              onMonthChange(shiftMonth(selectedMonth, -1));
             }}
             className="p-2 hover:bg-gray-700 rounded-full transition-colors"
           >
@@ -219,7 +216,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
           </button>
           <span className="flex items-center gap-2">
             <span className="font-medium text-white">
-              {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              {monthStart(selectedMonth).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
             </span>
             <button
               type="button"
@@ -239,9 +236,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
           <button
             onClick={() => {
               HapticService.selectionChanged(); // Haptic for month change
-              const date = new Date(selectedMonth + '-01');
-              date.setMonth(date.getMonth() + 1);
-              onMonthChange(date.toISOString().slice(0, 7));
+              onMonthChange(shiftMonth(selectedMonth, 1));
             }}
             className="p-2 hover:bg-gray-700 rounded-full transition-colors"
           >
@@ -508,7 +503,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
       {/* Spending Forecast (Only for current month) */}
       {(() => {
         const today = new Date();
-        const currentMonthStr = today.toISOString().slice(0, 7);
+        const currentMonthStr = localMonth(today);
         const isCurrentMonth = selectedMonth === currentMonthStr;
 
         if (isCurrentMonth && !selectedCategory) {
@@ -520,7 +515,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
             const projectedTotal = dailyAvg * daysInMonthTotal;
             const isOverBudget = projectedTotal > totalBudget;
 
-            const monthLabel = new Date(selectedMonth + '-01').toLocaleDateString('en-US', {
+            const monthLabel = monthStart(selectedMonth).toLocaleDateString('en-US', {
               month: 'long',
               year: 'numeric',
             });

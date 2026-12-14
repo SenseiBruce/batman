@@ -37,6 +37,7 @@ import { JarvisNotificationBubble } from './components/JarvisNotificationBubble'
 import { Toaster } from 'react-hot-toast';
 import { log } from './utils/logger';
 import { loadSelectedMonth, persistSelectedMonth } from './utils/selectedMonth';
+import { localMonth } from './utils/localDate';
 
 // ... (existing imports)
 
@@ -229,7 +230,7 @@ const App: React.FC = () => {
       if (!isDataLoaded || categories.length === 0) return;
 
       const lastRolloverMonth = await SecureStorageService.get<string>('last_rollover_month');
-      const currentMonth = new Date().toISOString().slice(0, 7);
+      const currentMonth = localMonth(new Date());
 
       if (lastRolloverMonth !== currentMonth) {
         log.info('App','📅 New month detected, checking for rollovers...');

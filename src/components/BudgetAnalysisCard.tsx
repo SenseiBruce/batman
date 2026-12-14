@@ -4,6 +4,7 @@ import { BudgetService } from '../services/budgetService';
 import { motion } from 'framer-motion';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { formatBudgetAnalysisSummary } from '../utils/budgetAnalysisSummary';
+import { localMonth } from '../utils/localDate';
 
 interface BudgetAnalysisCardProps {
   categories: Category[];
@@ -25,8 +26,8 @@ export const BudgetAnalysisCard: React.FC<BudgetAnalysisCardProps> = ({
   const periodStart = new Date(year, month - 1, 1);
   const periodEnd = new Date(year, month, 0);
 
-  const isCurrentMonth = selectedMonth === now.toISOString().slice(0, 7);
-  const isPastMonth = selectedMonth < now.toISOString().slice(0, 7);
+  const isCurrentMonth = selectedMonth === localMonth(now);
+  const isPastMonth = selectedMonth < localMonth(now);
 
   const daysInMonth = periodEnd.getDate();
   const daysRemaining = isCurrentMonth

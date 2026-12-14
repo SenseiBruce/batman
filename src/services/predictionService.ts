@@ -1,4 +1,5 @@
 import { Transaction, Category } from '../types';
+import { localMonth } from '../utils/localDate';
 
 /**
  * ML-based Prediction Service
@@ -62,7 +63,7 @@ export class PredictionService {
         const predictions: SpendingPrediction[] = [];
         const now = new Date();
         const [year, month] = selectedMonth.split('-').map(Number);
-        const isCurrentMonth = selectedMonth === now.toISOString().slice(0, 7);
+        const isCurrentMonth = selectedMonth === localMonth(now);
 
         if (!isCurrentMonth) {
             // Only predict for current month
@@ -77,7 +78,7 @@ export class PredictionService {
             const categoryTransactions = transactions.filter(t =>
                 t.category === category.name &&
                 t.type === 'debit' &&
-                t.date.startsWith(selectedMonth)
+                localMonth(t.date) === selectedMonth
             );
 
             if (categoryTransactions.length === 0) {
@@ -169,7 +170,7 @@ export class PredictionService {
                 .filter(t =>
                     t.category === category.name &&
                     t.type === 'debit' &&
-                    t.date.startsWith(selectedMonth)
+                    localMonth(t.date) === selectedMonth
                 )
                 .reduce((sum, t) => sum + t.amount, 0);
 
@@ -207,7 +208,7 @@ export class PredictionService {
 
         // Get transactions for the selected month
         const monthTransactions = transactions.filter(t =>
-            t.date.startsWith(selectedMonth) && t.type === 'debit'
+            localMonth(t.date) === selectedMonth && t.type === 'debit'
         );
 
         // Group by category
@@ -488,7 +489,7 @@ export class PredictionService {
             .filter(t =>
                 t.category === categoryName &&
                 t.type === 'debit' &&
-                t.date.startsWith(prevMonthStr)
+                localMonth(t.date) === prevMonthStr
             )
             .reduce((sum, t) => sum + t.amount, 0);
     }

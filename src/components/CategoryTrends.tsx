@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Transaction, Category } from '../types';
+import { localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface CategoryTrendsProps {
     transactions: Transaction[];
@@ -11,17 +12,16 @@ const CategoryTrends: React.FC<CategoryTrendsProps> = ({ transactions, categorie
     const { data, topCategories } = useMemo(() => {
         // 1. Get last 6 months
         const months = [];
+        const thisMonth = localMonth(new Date());
         for (let i = 5; i >= 0; i--) {
-            const d = new Date();
-            d.setMonth(d.getMonth() - i);
-            months.push(d.toISOString().slice(0, 7)); // YYYY-MM
+            months.push(shiftMonth(thisMonth, -i)); // YYYY-MM
         }
 
         // 2. Calculate spending per category per month
         const spendingByCat: Record<string, number> = {};
 
         // Filter txs for last 6 months
-        const relevantTxs = transactions.filter(t => months.includes(t.date.slice(0, 7)) && t.type === 'debit');
+        const relevantTxs = transactions.filter(t => months.includes(localMonth(t.date)) && t.type === 'debit');
 
         // Find top categories
         relevantTxs.forEach(t => {
@@ -35,10 +35,10 @@ const CategoryTrends: React.FC<CategoryTrendsProps> = ({ transactions, categorie
 
         // 3. Prepare chart data
         const chartData = months.map(month => {
-            const monthData: any = { month: new Date(month + '-01').toLocaleDateString('en-US', { month: 'short' }) };
+            const monthData: any = { month: monthStart(month).toLocaleDateString('en-US', { month: 'short' }) };
             topCats.forEach(cat => {
                 const amount = relevantTxs
-                    .filter(t => t.date.startsWith(month) && t.category === cat)
+                    .filter(t => localMonth(t.date) === month && t.category === cat)
                     .reduce((acc, t) => acc + t.amount, 0);
                 monthData[cat] = amount;
             });

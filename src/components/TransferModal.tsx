@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Account } from '../types';
 import { AccountService } from '../services/accountService';
 import { motion } from 'framer-motion';
+import { localDay } from '../utils/localDate';
 
 interface TransferModalProps {
     isOpen: boolean;
@@ -18,7 +19,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     const [sourceId, setSourceId] = useState('');
     const [destId, setDestId] = useState('');
     const [amount, setAmount] = useState('');
-    const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    const [date, setDate] = useState(localDay(new Date()));
 
     useEffect(() => {
         if (isOpen) {

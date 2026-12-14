@@ -185,7 +185,7 @@ describe('Transactions page', () => {
       expect(writeText).toHaveBeenCalledWith('Visible transactions: 1');
     });
     fireEvent.click(screen.getByRole('button', { name: 'Copy filtered spend' }));
-    const monthLabel = new Date(`${sampleTx.date.slice(0, 7)}-01`).toLocaleDateString('en-US', {
+    const monthLabel = new Date().toLocaleDateString('en-US', {
       month: 'long',
       year: 'numeric',
     });

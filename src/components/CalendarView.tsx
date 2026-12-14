@@ -1,6 +1,7 @@
 import React from 'react';
 import { Transaction } from '../types';
 import { HapticService } from '../services/hapticService';
+import { localDay } from '../utils/localDate';
 
 interface CalendarViewProps {
     transactions: Transaction[];
@@ -21,13 +22,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ transactions, select
     const getDailyTotal = (day: number) => {
         const dateStr = `${selectedMonth}-${String(day).padStart(2, '0')}`;
         return transactions
-            .filter(t => t.date.startsWith(dateStr) && t.type === 'debit')
+            .filter(t => localDay(t.date) === dateStr && t.type === 'debit')
             .reduce((sum, t) => sum + t.amount, 0);
     };
 
     const hasTransactions = (day: number) => {
         const dateStr = `${selectedMonth}-${String(day).padStart(2, '0')}`;
-        return transactions.some(t => t.date.startsWith(dateStr));
+        return transactions.some(t => localDay(t.date) === dateStr);
     };
 
     return (
