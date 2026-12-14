@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Transaction } from '../types';
 import { SecureStorageService } from '../services/secureStorageService';
+import { loadGeminiKey, saveGeminiKey } from '../services/geminiKeyStore';
 import { HapticService } from '../services/hapticService';
 import { useJarvis } from '../contexts/JarvisContext';
 
@@ -62,17 +63,11 @@ const Jarvis: React.FC<JarvisProps> = ({ transactions }) => {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const key = await SecureStorageService.get<string>('gemini_api_key');
+        const key = await loadGeminiKey();
         if (key) {
           setApiKey(key);
         } else {
-          const localKey = localStorage.getItem('gemini_api_key');
-          if (localKey) {
-            setApiKey(localKey);
-            await SecureStorageService.set('gemini_api_key', localKey);
-          } else {
-            setShowKeyInput(true);
-          }
+          setShowKeyInput(true);
         }
 
         const saved = await SecureStorageService.get<SavedQuery[]>('saved_queries');
@@ -100,8 +95,8 @@ const Jarvis: React.FC<JarvisProps> = ({ transactions }) => {
 
   const handleSaveKey = async () => {
     if (apiKey.trim()) {
-      await SecureStorageService.set('gemini_api_key', apiKey);
-      localStorage.setItem('gemini_api_key', apiKey);
+      const saved = await saveGeminiKey(apiKey);
+      if (saved) setApiKey(saved);
       setShowKeyInput(false);
     }
   };

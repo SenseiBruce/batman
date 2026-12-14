@@ -6,6 +6,7 @@ import { CATEGORY_KEYWORDS } from '../constants';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import { GeminiCategorizationService } from './geminiCategorizationService';
 import { MerchantLearningService } from './merchantLearningService';
+import { loadGeminiKey, onGeminiKeyChange } from './geminiKeyStore';
 import { log } from '../utils/logger';
 
 // Register the SMS Reader plugin
@@ -51,15 +52,31 @@ export function smartCategorize(
   return fallback;
 }
 
-/** Initialise Gemini service if API key is stored */
-let geminiService: GeminiCategorizationService | null = null;
-async function initGeminiService() {
-  const { value } = await Preferences.get({ key: 'gemini_api_key' });
-  if (value) {
-    geminiService = new GeminiCategorizationService(value);
+/**
+ * Gemini service for AI categorisation, built from the key in secure storage.
+ * It is created on first use and rebuilt when the key changes in Settings,
+ * so a key saved after the app started is picked up without a restart.
+ */
+let geminiServicePromise: Promise<GeminiCategorizationService | null> | null = null;
+onGeminiKeyChange(() => {
+  geminiServicePromise = null;
+});
+function getGeminiService(): Promise<GeminiCategorizationService | null> {
+  if (!geminiServicePromise) {
+    geminiServicePromise = loadGeminiKey()
+      .then((key) => (key ? new GeminiCategorizationService(key) : null))
+      .catch((e) => {
+        log.error('smsService', 'Could not load Gemini key', e);
+        return null;
+      });
   }
+  return geminiServicePromise;
 }
-initGeminiService();
+
+/** For tests: forget the cached Gemini service. */
+export function resetGeminiServiceForTests() {
+  geminiServicePromise = null;
+}
 
 /** Record a user correction for future learning */
 export async function recordCategoryCorrection(merchant: string, userCategory: string) {
@@ -285,11 +302,17 @@ export function extractSmsDate(smsBody: string): string | null {
   return null;
 }
 
-/** Parse a raw SMS text into a Transaction object */
+/**
+ * Parse a raw SMS text into a Transaction object.
+ * Set `useAi` to ask Gemini about a message the rules leave as Other. It is
+ * off by default: SMS sync parses with rules first and then sends all unknown
+ * messages to Gemini in one batch, which is one request instead of one per SMS.
+ */
 export async function parseSmsToTransaction(
   smsBody: string,
   smsDate: string,
-  smsFrom: string
+  smsFrom: string,
+  options: { useAi?: boolean } = {}
 ): Promise<Transaction | null> {
   // ==================== FILTERING ====================
   if (!isTransactionSms(smsBody)) return null;
@@ -361,6 +384,7 @@ export async function parseSmsToTransaction(
     // 3. Smart rules
     category = smartCategorize(merchant, amount, smsBody, category);
     // 4. Gemini fallback
+    const geminiService = category === 'Other' && options.useAi ? await getGeminiService() : null;
     if (category === 'Other' && geminiService) {
       const availableCategories = Object.keys(CATEGORY_KEYWORDS);
       try {
@@ -473,6 +497,7 @@ export async function fetchAllSmsTransactions(): Promise<Transaction[]> {
     }
 
     // 2. Batch AI Categorization (if enabled and needed)
+    const geminiService = unknownTransactions.length > 0 ? await getGeminiService() : null;
     if (unknownTransactions.length > 0 && geminiService) {
       log.info(
         'smsService',
