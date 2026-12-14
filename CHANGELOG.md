@@ -5,6 +5,17 @@ All notable changes to Jarvis Expense Tracker are documented here.
 ## Unreleased
 
 - Transactions CSV export is safer and easier to open: a merchant name or SMS that starts like a formula can no longer run in Excel or Sheets, dates and times are in your own time zone (a date the bank sent without a time keeps its day), amounts stay numbers, and Excel shows ₹ correctly. In the browser the file downloads, cancelling the share no longer reports a failure, and an empty view says there is nothing to export.
+- Subscription renewal reminders stay in step with the list: editing a subscription replaces its reminder instead of adding a second one, deleting it removes its reminder, and found subscriptions get reminders too. Reminders fire at 9 AM the day before the due date in your own time zone.
+- Split Bills adds up what a friend owes across all their splits. Before, only their first split counted, so friend totals and reminders could ask for too little.
+- Split Bills can send a payment reminder: Remind opens the phone's share sheet with a short message for a friend who owes you. Add your UPI ID once and the message carries a UPI link with the amount filled in.
+- UPI links leave out an empty payee instead of sending `pa=`.
+- Change PIN now works. It used to report success without saving anything, and wrote both PINs to the log. The PIN is kept as a salted hash in secure storage, and after five wrong tries PIN entry pauses for 30 seconds.
+- Settings offers Set PIN when no PIN exists. The lock screen accepts the PIN, so app lock also works on phones without fingerprint or face unlock, and when biometrics are cancelled.
+- Bank statement import keeps each transaction on its statement day. In India it put every row on the day before, so the 1st of a month landed in the previous month. Rows are now stored at noon UTC, which keeps the same day in time zones east and west of UTC.
+- Statement import reads CSV dates day-first (05/08/26 is 5 August, not 8 May), real date cells in XLSX files, and dates like 05-Aug-2026.
+- Statement import works with more banks' column names (Txn Date, Description, Particulars, Debit, Credit), and one row with a blank narration no longer fails the whole file.
+- AI categorization of SMS now works: it read the Gemini key from a place Settings never saved it to, so it never ran. It also picks up a newly saved key without a restart.
+- The Gemini API key is kept only in secure storage. Plain-text copies that older builds left in localStorage or Preferences are moved over once and deleted.
 - Subscriptions finds weekly, quarterly, half-yearly and yearly plans, not only monthly ones; finds a plan among one-off purchases at the same merchant; follows a price rise; and leaves out plans that stopped more than two cycles ago. Month-based plans renew on the same day of the month.
 - Subscriptions Refresh no longer deletes subscriptions you added or edited; it adds new finds and updates matching ones with newer payments.
 - Settings can restore a file made by Download local backup, with no cloud sign-in. The file is checked first, you confirm what it holds, and keys missing from it are left alone.
