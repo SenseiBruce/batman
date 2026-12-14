@@ -1,5 +1,6 @@
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { SecureStorageService } from './secureStorageService';
+import { PinService } from './pinService';
 
 const BIOMETRIC_ENABLED_KEY = 'biometric_enabled';
 
@@ -67,13 +68,10 @@ export class AuthService {
     }
 
     /**
-     * Change PIN (Placeholder for now, as we don't have a dedicated PIN service yet)
-     * In a real app, this would verify the old PIN and save the new one.
+     * Change the app PIN. Checks the old PIN unless none is set yet.
      */
     static async changePin(oldPin: string, newPin: string): Promise<boolean> {
-        // For now, just return true to simulate success
-        // TODO: Implement actual PIN management
-        console.log('Changing PIN from', oldPin, 'to', newPin);
-        return true;
+        const result = await PinService.changePin(oldPin, newPin);
+        return result.ok;
     }
 }

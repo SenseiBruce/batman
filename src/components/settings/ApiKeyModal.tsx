@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SecureStorageService } from '../../services/secureStorageService';
+import { saveGeminiKey } from '../../services/geminiKeyStore';
 
 interface ApiKeyModalProps {
   isOpen: boolean;
@@ -8,20 +8,21 @@ interface ApiKeyModalProps {
   onSaved?: (key: string) => void;
 }
 
-export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({ isOpen, initialKey = '', onClose, onSaved }) => {
+export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
+  isOpen,
+  initialKey = '',
+  onClose,
+  onSaved,
+}) => {
   const [apiKey, setApiKey] = useState(initialKey);
 
   if (!isOpen) return null;
 
   const handleSave = async () => {
     if (!apiKey.trim()) return;
-    await SecureStorageService.set('gemini_api_key', apiKey);
-    try {
-      localStorage.setItem('gemini_api_key', apiKey);
-    } catch {
-      // jsdom / Node may not expose localStorage
-    }
-    onSaved?.(apiKey);
+    const saved = await saveGeminiKey(apiKey);
+    if (!saved) return;
+    onSaved?.(saved);
     onClose();
     alert('API Key saved successfully!');
   };
