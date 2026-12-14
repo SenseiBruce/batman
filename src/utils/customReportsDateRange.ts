@@ -1,3 +1,4 @@
+import { localDay } from './localDate';
 export const CUSTOM_REPORTS_DATE_RANGE_KEY = 'jarvis_custom_reports_range';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,8 +17,8 @@ export function defaultCustomReportsRange(now: Date = new Date()): CustomReports
   const start = new Date(now);
   start.setMonth(start.getMonth() - 1);
   return {
-    startDate: start.toISOString().split('T')[0],
-    endDate: end.toISOString().split('T')[0],
+    startDate: localDay(start),
+    endDate: localDay(end),
   };
 }
 

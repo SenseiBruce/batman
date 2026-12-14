@@ -1,9 +1,10 @@
+import { localMonth } from './localDate';
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export const TX_SELECTED_MONTH_KEY = 'jarvis_tx_selected_month';
 
 export function currentMonthIso(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 7);
+  return localMonth(now);
 }
 
 export function isValidMonth(value: string | null | undefined): value is string {

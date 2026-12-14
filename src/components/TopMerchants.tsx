@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Transaction } from '../types';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { formatTopMerchantsSummary } from '../utils/topMerchantsSummary';
+import { localMonth } from '../utils/localDate';
 
 interface TopMerchantsProps {
   transactions: Transaction[];
@@ -16,7 +17,7 @@ const TopMerchants: React.FC<TopMerchantsProps> = ({ transactions, selectedMonth
     const merchantMap = new Map<string, number>();
 
     transactions.forEach((t) => {
-      const tMonth = new Date(t.date).toISOString().slice(0, 7);
+      const tMonth = localMonth(t.date);
       if (tMonth === selectedMonth && t.type === 'debit') {
         const current = merchantMap.get(t.merchant) || 0;
         merchantMap.set(t.merchant, current + t.amount);

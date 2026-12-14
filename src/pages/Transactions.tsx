@@ -22,6 +22,7 @@ import { loadTxDateRange, saveTxDateRange } from '../utils/transactionDateRangeS
 import { loadTxAmountRange, saveTxAmountRange } from '../utils/transactionAmountRangeStorage';
 import { formatVisibleTxCount } from '../utils/visibleTxCount';
 import { formatFilteredSpend } from '../utils/filteredSpend';
+import { localDay, monthStart, shiftMonth } from '../utils/localDate';
 
 interface TransactionsProps {
   transactions: Transaction[];
@@ -230,14 +231,14 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
 
       // Advanced filters
       if (filters.category && t.category !== filters.category) return false;
-      if (filters.dateFrom && t.date < filters.dateFrom) return false;
-      if (filters.dateTo && t.date > filters.dateTo) return false;
+      if (filters.dateFrom && localDay(t.date) < filters.dateFrom) return false;
+      if (filters.dateTo && localDay(t.date) > filters.dateTo) return false;
       if (filters.amountMin && t.amount < parseFloat(filters.amountMin)) return false;
       if (filters.amountMax && t.amount > parseFloat(filters.amountMax)) return false;
 
       // Calendar Date Filter
       if (viewMode === 'calendar' && selectedDate) {
-        if (!t.date.startsWith(selectedDate)) return false;
+        if (localDay(t.date) !== selectedDate) return false;
       }
 
       return true;
@@ -248,7 +249,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
   const groupedTransactions = useMemo(() => {
     const groups: { [key: string]: Transaction[] } = {};
     filteredTransactions.forEach(t => {
-      const date = t.date.split('T')[0];
+      const date = localDay(t.date);
       if (!groups[date]) groups[date] = [];
       groups[date].push(t);
     });
@@ -336,9 +337,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       <div className="flex items-center justify-between bg-gray-800 p-2 rounded-lg border border-gray-700 mb-4">
         <button
           onClick={() => {
-            const date = new Date(selectedMonth + '-01');
-            date.setMonth(date.getMonth() - 1);
-            setSelectedMonth(date.toISOString().slice(0, 7));
+            setSelectedMonth(shiftMonth(selectedMonth, -1));
             HapticService.selectionChanged();
           }}
           className="p-2 hover:bg-gray-700 rounded-full transition-colors"
@@ -346,7 +345,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
           <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
         </button>
         <span className="font-medium text-white">
-          {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          {monthStart(selectedMonth).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
         </span>
         <button
           type="button"
@@ -370,7 +369,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
           aria-label="Copy filtered spend"
           className="text-xs text-gray-300 hover:text-white"
           onClick={async () => {
-            const monthLabel = new Date(selectedMonth + '-01').toLocaleDateString('en-US', {
+            const monthLabel = monthStart(selectedMonth).toLocaleDateString('en-US', {
               month: 'long',
               year: 'numeric',
             });
@@ -390,9 +389,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
         </button>
         <button
           onClick={() => {
-            const date = new Date(selectedMonth + '-01');
-            date.setMonth(date.getMonth() + 1);
-            setSelectedMonth(date.toISOString().slice(0, 7));
+            setSelectedMonth(shiftMonth(selectedMonth, 1));
             HapticService.selectionChanged();
           }}
           className="p-2 hover:bg-gray-700 rounded-full transition-colors"

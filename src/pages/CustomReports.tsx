@@ -17,6 +17,7 @@ import { Share } from '@capacitor/share';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import html2canvas from 'html2canvas';
 import { HapticService } from '../services/hapticService';
+import { localDay, localMonth } from '../utils/localDate';
 
 interface CustomReportsProps {
     transactions: Transaction[];
@@ -54,7 +55,7 @@ const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories,
     const [showExportModal, setShowExportModal] = useState(false);
 
     const filteredTransactions = transactions.filter(t => {
-        const txDate = new Date(t.date).toISOString().split('T')[0];
+        const txDate = localDay(t.date);
         const dateInRange = txDate >= startDate && txDate <= endDate;
         const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(t.category);
         return dateInRange && categoryMatch && t.type === 'debit';
@@ -78,17 +79,19 @@ const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories,
 
         const grouped: { [key: string]: number } = {};
         filteredTransactions.forEach(t => {
-            const date = new Date(t.date);
+            // Rebuild the day at local midnight so a date-only value keeps its written day.
+            const [y, m, dd] = localDay(t.date).split('-').map(Number);
+            const date = new Date(y, m - 1, dd);
             let key: string;
 
             if (groupBy === 'day') {
-                key = date.toISOString().split('T')[0];
+                key = localDay(date);
             } else if (groupBy === 'week') {
                 const weekStart = new Date(date);
                 weekStart.setDate(date.getDate() - date.getDay());
-                key = weekStart.toISOString().split('T')[0];
+                key = localDay(weekStart);
             } else {
-                key = date.toISOString().slice(0, 7);
+                key = localMonth(date);
             }
 
             grouped[key] = (grouped[key] || 0) + t.amount;

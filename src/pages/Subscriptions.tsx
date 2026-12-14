@@ -20,6 +20,7 @@ import {
   syncSubscriptionReminders,
 } from '../utils/subscriptionReminders';
 import { formatSubscriptionSummary } from '../utils/subscriptionSummary';
+import { localDay } from '../utils/localDate';
 
 interface SubscriptionsProps {
   transactions: Transaction[];
@@ -100,7 +101,7 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
     setNewMerchant('');
     setNewAmount('');
     setNewFreq('30');
-    setNewNextDue(new Date().toISOString().split('T')[0]);
+    setNewNextDue(localDay(new Date()));
     setEditingId(null);
   };
 

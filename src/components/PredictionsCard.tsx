@@ -4,6 +4,7 @@ import { Transaction, Category } from '../types';
 import { PredictionService } from '../services/predictionService';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { formatPredictionsSummary } from '../utils/predictionsSummary';
+import { localMonth } from '../utils/localDate';
 
 interface PredictionsCardProps {
   transactions: Transaction[];
@@ -38,7 +39,7 @@ export const PredictionsCard: React.FC<PredictionsCardProps> = ({
   );
 
   const now = new Date();
-  const isCurrentMonth = selectedMonth === now.toISOString().slice(0, 7);
+  const isCurrentMonth = selectedMonth === localMonth(now);
 
   if (!isCurrentMonth) {
     return null; // Only show predictions for current month

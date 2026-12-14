@@ -1,4 +1,5 @@
 import { Transaction, Category } from '../types';
+import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 export interface DailyInsight {
     type: 'success' | 'warning' | 'info' | 'tip';
@@ -15,17 +16,15 @@ export const generateDailyInsight = (
 ): DailyInsight => {
     // Filter transactions for current month
     const monthTransactions = transactions.filter(t => {
-        const txMonth = new Date(t.date).toISOString().slice(0, 7);
+        const txMonth = localMonth(t.date);
         return txMonth === currentMonth && t.type === 'debit';
     });
 
     // Filter transactions for previous month
-    const prevMonthDate = new Date(currentMonth + '-01');
-    prevMonthDate.setMonth(prevMonthDate.getMonth() - 1);
-    const prevMonth = prevMonthDate.toISOString().slice(0, 7);
+    const prevMonth = shiftMonth(currentMonth, -1);
 
     const prevMonthTransactions = transactions.filter(t => {
-        const txMonth = new Date(t.date).toISOString().slice(0, 7);
+        const txMonth = localMonth(t.date);
         return txMonth === prevMonth && t.type === 'debit';
     });
 
@@ -54,7 +53,7 @@ export const generateDailyInsight = (
     // 1. Budget progress insight
     if (totalBudget > 0) {
         const percentUsed = (currentTotal / totalBudget) * 100;
-        const daysInMonth = new Date(new Date(currentMonth + '-01').getFullYear(), new Date(currentMonth + '-01').getMonth() + 1, 0).getDate();
+        const daysInMonth = new Date(monthStart(currentMonth).getFullYear(), monthStart(currentMonth).getMonth() + 1, 0).getDate();
         const currentDay = new Date().getDate();
         const expectedPercent = (currentDay / daysInMonth) * 100;
 
@@ -132,11 +131,11 @@ export const generateDailyInsight = (
     const last7Days = Array.from({ length: 7 }, (_, i) => {
         const date = new Date();
         date.setDate(date.getDate() - i);
-        return date.toISOString().slice(0, 10);
+        return localDay(date);
     });
 
     const daysWithSpending = last7Days.filter(day =>
-        monthTransactions.some(t => t.date.startsWith(day))
+        monthTransactions.some(t => localDay(t.date) === day)
     ).length;
 
     if (daysWithSpending === 0) {
