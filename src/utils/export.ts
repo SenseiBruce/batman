@@ -20,8 +20,14 @@ export function csvCell(value: string | number): string {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+// A date saved without a time of day (a bare date, or exactly UTC midnight,
+// which is how SMS with only a date are stored) keeps its written day.
+const DATE_ONLY = /^(\d{4}-\d{2}-\d{2})(?:T00:00(?::00(?:\.000)?)?Z)?$/;
+
 /** Local date and time, so a payment at 1 AM IST is not filed under the day before. */
 function localDateTime(iso: string): [string, string] {
+  const dateOnly = DATE_ONLY.exec(iso);
+  if (dateOnly) return [dateOnly[1], ''];
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return [iso, ''];
   return [
@@ -39,7 +45,7 @@ export function buildTransactionsCsv(transactions: Transaction[]): string {
       time,
       t.merchant,
       t.category,
-      Number.isFinite(t.amount) ? t.amount.toFixed(2) : '',
+      Number.isFinite(t.amount) ? Number(t.amount.toFixed(2)) : '',
       t.type,
       t.rawSms || '',
     ].map(csvCell);

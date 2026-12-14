@@ -40,8 +40,18 @@ describe('buildTransactionsCsv', () => {
     const lines = csv.slice(1).split('\r\n');
     expect(lines).toHaveLength(2);
     expect(lines[1]).toBe(
-      '"2026-08-03","01:15","Cafe Example","Food","250.00","debit","Line one\nLine two"'
+      '"2026-08-03","01:15","Cafe Example","Food","250","debit","Line one\nLine two"'
     );
+  });
+
+  it('keeps a date-only SMS on its written day with no made-up time', () => {
+    const csv = buildTransactionsCsv([tx({ date: '2026-08-03T00:00:00.000Z' })]);
+    expect(csv).toContain('"2026-08-03","","Cafe Example"');
+  });
+
+  it('keeps a negative amount as a number', () => {
+    const csv = buildTransactionsCsv([tx({ amount: -40 })]);
+    expect(csv).toContain('"Food","-40","debit"');
   });
 
   it('neutralises a merchant name that looks like a formula', () => {
