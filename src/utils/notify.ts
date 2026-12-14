@@ -29,10 +29,10 @@ export function registerPushListeners() {
 /**
  * Schedule a local notification for a budget alert.
  */
-export async function scheduleBudgetAlert(title: string, body: string) {
+export async function scheduleBudgetAlert(title: string, body: string): Promise<boolean> {
     // Ensure permission first
     const granted = await requestPushPermission();
-    if (!granted) return;
+    if (!granted) return false;
 
     await LocalNotifications.schedule({
         notifications: [
@@ -44,6 +44,7 @@ export async function scheduleBudgetAlert(title: string, body: string) {
             },
         ],
     });
+    return true;
 }
 
 /**
