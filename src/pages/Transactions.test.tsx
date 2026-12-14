@@ -72,7 +72,7 @@ describe('Transactions page', () => {
     vi.mocked(checkSmsPermissionsOnly).mockResolvedValue(true);
     vi.mocked(fetchAllSmsTransactions).mockResolvedValue([sampleTx]);
     vi.mocked(exportToCSV).mockReset();
-    vi.mocked(exportToCSV).mockResolvedValue(true);
+    vi.mocked(exportToCSV).mockResolvedValue('shared');
   });
 
   it('shows a success toast after SMS sync', async () => {
@@ -133,7 +133,7 @@ describe('Transactions page', () => {
     );
     fireEvent.click(screen.getByText('Export'));
     await waitFor(() => expect(exportToCSV).toHaveBeenCalledWith([sampleTx]));
-    expect(await screen.findByText('Export successful')).toBeTruthy();
+    expect(await screen.findByText('Exported 1 transaction')).toBeTruthy();
   });
 
   it('exports only the currently filtered transactions', async () => {

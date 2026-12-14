@@ -20,6 +20,15 @@ import { CategoryTransactionsModal } from '../components/CategoryTransactionsMod
 import { DashboardQuickActions } from '../components/DashboardQuickActions';
 import { MerchantLearningService } from '../services/merchantLearningService';
 import { localMonth, monthStart, shiftMonth } from '../utils/localDate';
+import { SecureStorageService } from '../services/secureStorageService';
+import {
+  BUDGET_ALERT_STATE_KEY,
+  BudgetAlert,
+  BudgetAlertState,
+  currentMonth,
+  decideBudgetAlerts,
+  recordSentAlerts,
+} from '../utils/budgetAlerts';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -62,7 +71,6 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const pendingTransactions = transactions.filter((t) => t.isPending);
-  const notifiedRef = useRef<Set<string>>(new Set());
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -94,6 +102,49 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   const getSpent = (catName: string) =>
     monthlyTransactions.filter((t) => t.category === catName).reduce((acc, t) => acc + t.amount, 0);
+
+  // Budget alerts: only for the current month, once per category per level.
+  const isCurrentMonth = selectedMonth === currentMonth();
+  const alertKey = isCurrentMonth
+    ? categories
+        .map((cat) => `${cat.id}:${cat.budget}:${cat.alertsEnabled ?? true}:${getSpent(cat.name)}`)
+        .join('|')
+    : '';
+  useEffect(() => {
+    if (!isCurrentMonth || categories.length === 0) return;
+    let cancelled = false;
+    const run = async () => {
+      const previous = await SecureStorageService.get<BudgetAlertState>(BUDGET_ALERT_STATE_KEY);
+      if (cancelled) return;
+      const { alerts } = decideBudgetAlerts(
+        categories.map((cat) => ({
+          id: cat.id,
+          name: cat.name,
+          budget: cat.budget,
+          spent: getSpent(cat.name),
+          alertsEnabled: cat.alertsEnabled,
+        })),
+        selectedMonth,
+        previous,
+        formatAmount
+      );
+      if (alerts.length === 0) return;
+      const sent: BudgetAlert[] = [];
+      for (const alert of alerts) {
+        if (await scheduleBudgetAlert(alert.title, alert.body).catch(() => false)) sent.push(alert);
+      }
+      if (sent.length === 0) return;
+      await SecureStorageService.set(
+        BUDGET_ALERT_STATE_KEY,
+        recordSentAlerts(previous, selectedMonth, sent)
+      );
+    };
+    run().catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // alertKey sums up the inputs; the closures read the same render's values.
+  }, [alertKey]);
 
   const handleSave = (cat: Category) => {
     const newBudget = parseFloat(editAmount);
@@ -336,25 +387,6 @@ const Dashboard: React.FC<DashboardProps> = ({
           const isWarning = spent >= cat.budget * 0.75;
           const isEditing = editingId === cat.id;
           const alertsEnabled = cat.alertsEnabled ?? true;
-
-          if (alertsEnabled && !notifiedRef.current.has(cat.id)) {
-            let title = '';
-            let body = '';
-            if (isOver) {
-              title = `${cat.name} Budget Alert`;
-              body = `You have exceeded the budget by ${formatAmount(spent - cat.budget)}`;
-            } else if (isCritical) {
-              title = `${cat.name} Budget Alert`;
-              body = `Critical: ${Math.round(percentage)}% of budget used`;
-            } else if (isWarning) {
-              title = `${cat.name} Budget Alert`;
-              body = `Warning: ${Math.round(percentage)}% of budget used`;
-            }
-            if (title && body) {
-              scheduleBudgetAlert(title, body);
-              notifiedRef.current.add(cat.id);
-            }
-          }
 
           let progressColor = 'bg-blue-500';
           if (isOver) progressColor = 'bg-red-500';

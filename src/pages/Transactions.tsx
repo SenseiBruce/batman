@@ -257,14 +257,17 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
   }, [filteredTransactions]);
 
   const handleExport = async () => {
-    const success = await exportToCSV(filteredTransactions);
-    if (success) {
-      setToastMessage('Export successful');
+    const outcome = await exportToCSV(filteredTransactions);
+    if (outcome === 'cancelled') return;
+    if (outcome === 'shared' || outcome === 'downloaded') {
+      setToastMessage(
+        `Exported ${filteredTransactions.length} transaction${filteredTransactions.length === 1 ? '' : 's'}`
+      );
       setToastType('success');
       setToastVisible(true);
       HapticService.success();
     } else {
-      setToastMessage('Export failed');
+      setToastMessage(outcome === 'empty' ? 'No transactions to export in this view' : 'Export failed');
       setToastType('error');
       setToastVisible(true);
       HapticService.error();
