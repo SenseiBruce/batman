@@ -2,14 +2,11 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ApiKeyModal } from './ApiKeyModal';
 
-vi.mock('../../services/secureStorageService', () => ({
-  SecureStorageService: {
-    set: vi.fn().mockResolvedValue(undefined),
-    get: vi.fn(),
-  },
+vi.mock('../../services/geminiKeyStore', () => ({
+  saveGeminiKey: vi.fn(async (key: string) => key.trim() || null),
 }));
 
-import { SecureStorageService } from '../../services/secureStorageService';
+import { saveGeminiKey } from '../../services/geminiKeyStore';
 
 describe('ApiKeyModal', () => {
   beforeEach(() => {
@@ -25,13 +22,14 @@ describe('ApiKeyModal', () => {
     const onClose = vi.fn();
     const onSaved = vi.fn();
     render(<ApiKeyModal isOpen initialKey="" onClose={onClose} onSaved={onSaved} />);
-    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: 'AIza-test' } });
+    fireEvent.change(screen.getByLabelText('Gemini API Key'), { target: { value: ' AIza-test ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(SecureStorageService.set).toHaveBeenCalledWith('gemini_api_key', 'AIza-test');
+      expect(saveGeminiKey).toHaveBeenCalledWith(' AIza-test ');
     });
     expect(onSaved).toHaveBeenCalledWith('AIza-test');
     expect(onClose).toHaveBeenCalled();
+    expect(localStorage.getItem('gemini_api_key')).toBeNull();
   });
 
   it('calls onClose from Cancel', () => {
