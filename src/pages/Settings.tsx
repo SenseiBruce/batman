@@ -7,6 +7,7 @@ import { Share } from '@capacitor/share';
 import { AuthService } from '../services/authService';
 import { exportSmsDebugData } from '../services/smsService';
 import { SecureStorageService } from '../services/secureStorageService';
+import { loadGeminiKey } from '../services/geminiKeyStore';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../contexts/CurrencyContext';
 import { Lock, Shield, Key, Bot, Clock, BookOpen, Globe } from 'lucide-react';
 import { log } from '../utils/logger';
@@ -37,7 +38,7 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
   useEffect(() => {
     AuthService.isAvailable().then(setHasBiometric);
     AuthService.isEnabled().then(setIsAppLockEnabled);
-    SecureStorageService.get<string>('gemini_api_key').then((key) => {
+    loadGeminiKey().then((key) => {
       if (key) setApiKey(key);
     });
     SecureStorageService.get<string>('hourly_wage').then((wage) => {
