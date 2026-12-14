@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { SplitExpense, Friend } from '../types';
 import { SplitStorageService } from '../services/splitStorageService';
 import { SplitService } from '../services/splitService';
 import { motion } from 'framer-motion';
 import { HapticService } from '../services/hapticService';
+import { SecureStorageService } from '../services/secureStorageService';
+import { UpiService } from '../services/upiService';
+import { shareText } from '../services/shareService';
+import { buildPaymentReminder, MY_UPI_ID_KEY } from '../utils/paymentReminder';
+import { computeFriendBalances } from '../utils/friendBalances';
+import toast from 'react-hot-toast';
+
+type RemindFn = (name: string, amount: number, note?: string) => void;
 
 interface SplitBillPageProps {
     onCreateSplit: () => void;
@@ -14,6 +22,9 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
     const [friends, setFriends] = useState<Friend[]>([]);
     const [activeTab, setActiveTab] = useState<'splits' | 'friends'>('splits');
     const [loading, setLoading] = useState(true);
+    const [myUpiId, setMyUpiId] = useState('');
+    const [upiDraft, setUpiDraft] = useState('');
+    const [editingUpi, setEditingUpi] = useState(false);
 
     useEffect(() => {
         loadData();
@@ -21,12 +32,14 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
 
     const loadData = async () => {
         try {
-            const [splitsData, friendsData] = await Promise.all([
+            const [splitsData, friendsData, upiId] = await Promise.all([
                 SplitStorageService.getSplitExpenses(),
-                SplitStorageService.getFriends()
+                SplitStorageService.getFriends(),
+                SecureStorageService.get<string>(MY_UPI_ID_KEY).catch(() => null)
             ]);
             setSplits(splitsData);
             setFriends(friendsData);
+            setMyUpiId(upiId || '');
         } catch (error) {
             console.error('Failed to load split data:', error);
         } finally {
@@ -34,9 +47,40 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
         }
     };
 
+    const saveUpiId = async () => {
+        const value = upiDraft.trim();
+        if (value && !UpiService.isValidUpiId(value)) {
+            toast.error('That does not look like a UPI ID, such as name@okbank.');
+            return;
+        }
+        try {
+            if (value) {
+                await SecureStorageService.set(MY_UPI_ID_KEY, value);
+            } else {
+                await SecureStorageService.remove(MY_UPI_ID_KEY);
+            }
+            setMyUpiId(value);
+            setEditingUpi(false);
+            toast.success(value ? 'UPI ID saved for reminders.' : 'UPI ID removed.');
+        } catch {
+            toast.error('Could not save the UPI ID.');
+        }
+    };
+
+    const handleRemind: RemindFn = async (name, amount, note) => {
+        HapticService.light();
+        const text = buildPaymentReminder({ name, amount, myUpiId, note });
+        const outcome = await shareText(text, `Reminder for ${name}`);
+        if (outcome === 'copied') toast.success('Reminder copied. Paste it in a chat.');
+        if (outcome === 'failed') toast.error('Could not open sharing on this device.');
+    };
+
+    // Balances come from the current splits, so they and the reminders stay right
+    // even when the saved totals are out of date.
+    const friendsWithBalances = useMemo(() => computeFriendBalances(splits, friends), [splits, friends]);
     const unsettledSplits = SplitService.getUnsettledSplits(splits);
-    const totalOwed = SplitService.getTotalOwed(friends);
-    const totalOwing = SplitService.getTotalOwing(friends);
+    const totalOwed = SplitService.getTotalOwed(friendsWithBalances);
+    const totalOwing = SplitService.getTotalOwing(friendsWithBalances);
 
     return (
         <div className="pb-24 pt-6 px-4 max-w-lg mx-auto">
@@ -76,6 +120,48 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                     <p className="text-white text-2xl font-bold">₹{totalOwing.toLocaleString()}</p>
                     <p className="text-orange-100 text-xs mt-1">to friends</p>
                 </motion.div>
+            </div>
+
+            {/* Your UPI ID, used for pay links in reminders */}
+            <div className="bg-gray-800 border border-gray-700 rounded-xl p-3 mb-6">
+                {editingUpi ? (
+                    <div className="flex gap-2">
+                        <input
+                            value={upiDraft}
+                            onChange={(e) => setUpiDraft(e.target.value)}
+                            placeholder="name@okbank"
+                            aria-label="Your UPI ID"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            className="flex-1 min-w-0 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <button onClick={saveUpiId} className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg">
+                            Save
+                        </button>
+                        <button onClick={() => setEditingUpi(false)} className="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded-lg">
+                            Cancel
+                        </button>
+                    </div>
+                ) : (
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm text-gray-300 min-w-0">
+                            {myUpiId ? (
+                                <>Reminders include your UPI ID <span className="text-white font-medium break-all">{myUpiId}</span></>
+                            ) : (
+                                'Add your UPI ID so reminders carry a pay link.'
+                            )}
+                        </p>
+                        <button
+                            onClick={() => {
+                                setUpiDraft(myUpiId);
+                                setEditingUpi(true);
+                            }}
+                            className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded-lg shrink-0"
+                        >
+                            {myUpiId ? 'Edit' : 'Add UPI ID'}
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Tabs */}
@@ -122,7 +208,7 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                         </div>
                     ) : (
                         unsettledSplits.map(split => (
-                            <SplitExpenseCard key={split.id} split={split} onUpdate={loadData} />
+                            <SplitExpenseCard key={split.id} split={split} onUpdate={loadData} onRemind={handleRemind} />
                         ))
                     )}
                 </div>
@@ -135,8 +221,8 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                             <p className="text-gray-500 text-sm">Add friends to split bills with them</p>
                         </div>
                     ) : (
-                        friends.map(friend => (
-                            <FriendCard key={friend.id} friend={friend} />
+                        friendsWithBalances.map(friend => (
+                            <FriendCard key={friend.id} friend={friend} onRemind={handleRemind} />
                         ))
                     )}
                 </div>
@@ -146,9 +232,10 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
 };
 
 // Split Expense Card Component
-const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void }> = ({
+const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void; onRemind: RemindFn }> = ({
     split,
-    onUpdate
+    onUpdate,
+    onRemind
 }) => {
     const unpaidParticipants = split.participants.filter(p => !p.paid);
     const paidCount = split.participants.length - unpaidParticipants.length;
@@ -192,6 +279,15 @@ const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void }> 
                             <span className="text-gray-300">{participant.name}</span>
                             <span className="text-white font-medium ml-2">₹{participant.amount.toLocaleString()}</span>
                         </div>
+                        {split.paidBy === 'me' && (
+                            <button
+                                onClick={() => onRemind(participant.name, participant.amount, split.notes)}
+                                className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded-lg ml-2"
+                                aria-label={`Remind ${participant.name}`}
+                            >
+                                Remind
+                            </button>
+                        )}
                         <button
                             onClick={() => handleMarkAsPaid(participant.id)}
                             className="px-3 py-1 bg-green-600 hover:bg-green-500 text-white text-xs rounded-lg ml-2"
@@ -219,7 +315,7 @@ const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void }> 
 };
 
 // Friend Card Component
-const FriendCard: React.FC<{ friend: Friend }> = ({ friend }) => {
+const FriendCard: React.FC<{ friend: Friend; onRemind: RemindFn }> = ({ friend, onRemind }) => {
     const balance = SplitService.getOutstandingBalance(friend);
     const balanceText = balance > 0 ? 'owes you' : balance < 0 ? 'you owe' : 'settled up';
     const balanceColor = balance > 0 ? 'text-green-400' : balance < 0 ? 'text-orange-400' : 'text-gray-400';
@@ -235,9 +331,20 @@ const FriendCard: React.FC<{ friend: Friend }> = ({ friend }) => {
                     <p className="text-white font-medium">{friend.name}</p>
                     <p className="text-gray-400 text-sm">{balanceText}</p>
                 </div>
-                <p className={`text-xl font-bold ${balanceColor}`}>
-                    ₹{Math.abs(balance).toLocaleString()}
-                </p>
+                <div className="flex items-center gap-3">
+                    <p className={`text-xl font-bold ${balanceColor}`}>
+                        ₹{Math.abs(balance).toLocaleString()}
+                    </p>
+                    {balance > 0 && (
+                        <button
+                            onClick={() => onRemind(friend.name, balance)}
+                            className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded-lg"
+                            aria-label={`Remind ${friend.name}`}
+                        >
+                            Remind
+                        </button>
+                    )}
+                </div>
             </div>
         </motion.div>
     );

@@ -1,5 +1,6 @@
 import { Preferences } from '@capacitor/preferences';
 import { SplitExpense, Friend } from '../types';
+import { computeFriendBalances } from '../utils/friendBalances';
 
 /**
  * Storage service for bill splitting data
@@ -111,38 +112,7 @@ export class SplitStorageService {
                 this.getFriends()
             ]);
 
-            // Calculate balances for each friend
-            const balances = new Map<string, { owed: number; owing: number }>();
-
-            splits.forEach(split => {
-                split.participants.forEach(participant => {
-                    if (!balances.has(participant.id)) {
-                        balances.set(participant.id, { owed: 0, owing: 0 });
-                    }
-
-                    const balance = balances.get(participant.id)!;
-
-                    if (!participant.paid) {
-                        if (split.paidBy === 'me') {
-                            // They owe you
-                            balance.owed += participant.amount;
-                        } else {
-                            // You owe them
-                            balance.owing += participant.amount;
-                        }
-                    }
-                });
-            });
-
-            // Update friend balances
-            const updatedFriends = friends.map(friend => {
-                const balance = balances.get(friend.id) || { owed: 0, owing: 0 };
-                return {
-                    ...friend,
-                    totalOwed: balance.owed,
-                    totalOwing: balance.owing
-                };
-            });
+            const updatedFriends = computeFriendBalances(splits, friends);
 
             await Preferences.set({
                 key: this.FRIENDS_KEY,

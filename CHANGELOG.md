@@ -4,6 +4,9 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Split Bills adds up what a friend owes across all their splits. Before, only their first split counted, so friend totals and reminders could ask for too little.
+- Split Bills can send a payment reminder: Remind opens the phone's share sheet with a short message for a friend who owes you. Add your UPI ID once and the message carries a UPI link with the amount filled in.
+- UPI links leave out an empty payee instead of sending `pa=`.
 - Change PIN now works. It used to report success without saving anything, and wrote both PINs to the log. The PIN is kept as a salted hash in secure storage, and after five wrong tries PIN entry pauses for 30 seconds.
 - Settings offers Set PIN when no PIN exists. The lock screen accepts the PIN, so app lock also works on phones without fingerprint or face unlock, and when biometrics are cancelled.
 - Bank statement import keeps each transaction on its statement day. In India it put every row on the day before, so the 1st of a month landed in the previous month. Rows are now stored at noon UTC, which keeps the same day in time zones east and west of UTC.
