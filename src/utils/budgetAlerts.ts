@@ -74,3 +74,19 @@ export function decideBudgetAlerts(
 
   return { alerts, state: { month, levels } };
 }
+
+/**
+ * The state to save after trying to send alerts: only the alerts that were
+ * actually scheduled count as sent, so one held back (for example while
+ * notifications are turned off) is tried again on the next check.
+ */
+export function recordSentAlerts(
+  previous: BudgetAlertState | null,
+  month: string,
+  sent: BudgetAlert[]
+): BudgetAlertState {
+  const levels: Record<string, BudgetAlertLevel> =
+    previous && previous.month === month ? { ...previous.levels } : {};
+  for (const alert of sent) levels[alert.categoryId] = alert.level;
+  return { month, levels };
+}

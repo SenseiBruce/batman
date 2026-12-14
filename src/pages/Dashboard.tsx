@@ -22,9 +22,11 @@ import { MerchantLearningService } from '../services/merchantLearningService';
 import { SecureStorageService } from '../services/secureStorageService';
 import {
   BUDGET_ALERT_STATE_KEY,
+  BudgetAlert,
   BudgetAlertState,
   currentMonth,
   decideBudgetAlerts,
+  recordSentAlerts,
 } from '../utils/budgetAlerts';
 
 interface DashboardProps {
@@ -114,7 +116,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     const run = async () => {
       const previous = await SecureStorageService.get<BudgetAlertState>(BUDGET_ALERT_STATE_KEY);
       if (cancelled) return;
-      const { alerts, state } = decideBudgetAlerts(
+      const { alerts } = decideBudgetAlerts(
         categories.map((cat) => ({
           id: cat.id,
           name: cat.name,
@@ -127,8 +129,15 @@ const Dashboard: React.FC<DashboardProps> = ({
         formatAmount
       );
       if (alerts.length === 0) return;
-      await SecureStorageService.set(BUDGET_ALERT_STATE_KEY, state);
-      for (const alert of alerts) await scheduleBudgetAlert(alert.title, alert.body);
+      const sent: BudgetAlert[] = [];
+      for (const alert of alerts) {
+        if (await scheduleBudgetAlert(alert.title, alert.body).catch(() => false)) sent.push(alert);
+      }
+      if (sent.length === 0) return;
+      await SecureStorageService.set(
+        BUDGET_ALERT_STATE_KEY,
+        recordSentAlerts(previous, selectedMonth, sent)
+      );
     };
     run().catch(() => undefined);
     return () => {
