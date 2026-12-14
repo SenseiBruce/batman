@@ -4,6 +4,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Subscription renewal reminders stay in step with the list: editing a subscription replaces its reminder instead of adding a second one, deleting it removes its reminder, and found subscriptions get reminders too. Reminders fire at 9 AM the day before the due date in your own time zone.
 - Split Bills adds up what a friend owes across all their splits. Before, only their first split counted, so friend totals and reminders could ask for too little.
 - Split Bills can send a payment reminder: Remind opens the phone's share sheet with a short message for a friend who owes you. Add your UPI ID once and the message carries a UPI link with the amount filled in.
 - UPI links leave out an empty payee instead of sending `pa=`.
