@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { AuthService } from '../services/authService';
+import { PinService } from '../services/pinService';
 import { exportSmsDebugData } from '../services/smsService';
 import { SecureStorageService } from '../services/secureStorageService';
 import { loadGeminiKey } from '../services/geminiKeyStore';
@@ -14,6 +15,7 @@ import { log } from '../utils/logger';
 import { formatAboutTagline } from '../utils/aboutTaglineCopy';
 import { ApiKeyModal } from '../components/settings/ApiKeyModal';
 import { PinChangeModal } from '../components/settings/PinChangeModal';
+import { PinPromptModal } from '../components/settings/PinPromptModal';
 import { BackupRestorePanel } from '../components/settings/BackupRestorePanel';
 import { formatHourlyWage } from '../utils/hourlyWageCopy';
 import { formatDefaultCooldown } from '../utils/defaultCooldownCopy';
@@ -31,6 +33,8 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
   const [apiKey, setApiKey] = useState('');
   const [hasBiometric, setHasBiometric] = useState(false);
   const [isAppLockEnabled, setIsAppLockEnabled] = useState(false);
+  const [hasAppPin, setHasAppPin] = useState(false);
+  const [showPinPrompt, setShowPinPrompt] = useState(false);
   const { currencyCode, setCurrency } = useCurrency();
   const [hourlyWage, setHourlyWage] = useState('');
   const [defaultCooldown, setDefaultCooldown] = useState('72');
@@ -38,6 +42,7 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
   useEffect(() => {
     AuthService.isAvailable().then(setHasBiometric);
     AuthService.isEnabled().then(setIsAppLockEnabled);
+    PinService.hasPin().then(setHasAppPin).catch(() => setHasAppPin(false));
     loadGeminiKey().then((key) => {
       if (key) setApiKey(key);
     });
@@ -49,12 +54,21 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
     });
   }, []);
 
+  const turnOffAppLock = async () => {
+    await AuthService.disableBiometrics();
+    setIsAppLockEnabled(false);
+  };
+
   const toggleAppLock = async () => {
+    if (isAppLockEnabled && !hasBiometric) {
+      // PIN-only lock: the biometric check would pass with no hardware, so ask for the PIN.
+      setShowPinPrompt(true);
+      return;
+    }
     const authenticated = await AuthService.authenticate();
     if (!authenticated) return;
     if (isAppLockEnabled) {
-      await AuthService.disableBiometrics();
-      setIsAppLockEnabled(false);
+      await turnOffAppLock();
     } else {
       await AuthService.enableBiometrics();
       setIsAppLockEnabled(true);
@@ -250,9 +264,9 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
             </div>
             <span className="text-xs text-green-400 bg-green-400/10 px-2 py-1 rounded">Active</span>
           </div>
-          {hasBiometric && (
+          {(hasBiometric || hasAppPin) && (
             <div className="flex items-center justify-between py-2 mb-2">
-              <span className="text-sm text-gray-300">Biometric App Lock</span>
+              <span className="text-sm text-gray-300">{hasBiometric ? 'Biometric App Lock' : 'App Lock (PIN)'}</span>
               <button
                 onClick={toggleAppLock}
                 className={`w-12 h-7 rounded-full transition-colors relative ${isAppLockEnabled ? 'bg-blue-600' : 'bg-gray-600'}`}
@@ -267,7 +281,7 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
             onClick={() => setShowChangePinModal(true)}
           >
             <Key className="w-4 h-4" />
-            Change PIN
+            {hasAppPin ? 'Change PIN' : 'Set PIN'}
           </button>
         </div>
 
@@ -351,7 +365,20 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
         onClose={() => setShowApiKeyModal(false)}
         onSaved={setApiKey}
       />
-      <PinChangeModal isOpen={showChangePinModal} onClose={() => setShowChangePinModal(false)} />
+      <PinPromptModal
+        isOpen={showPinPrompt}
+        message="Enter your PIN to turn off App Lock."
+        onConfirmed={() => {
+          setShowPinPrompt(false);
+          turnOffAppLock();
+        }}
+        onClose={() => setShowPinPrompt(false)}
+      />
+      <PinChangeModal
+        isOpen={showChangePinModal}
+        onClose={() => setShowChangePinModal(false)}
+        onSaved={() => setHasAppPin(true)}
+      />
     </div>
   );
 };
