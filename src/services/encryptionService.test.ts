@@ -1,3 +1,6 @@
+// @vitest-environment node
+// Web Crypto in Node only accepts ArrayBuffers from its own realm, and jsdom
+// swaps in its own typed arrays; the service needs no DOM, so run in Node.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prefs } = vi.hoisted(() => ({ prefs: new Map<string, string>() }));
