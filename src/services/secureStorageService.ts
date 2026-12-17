@@ -19,6 +19,9 @@ export class SecureStorageService {
             if (Capacitor.isNativePlatform()) {
                 // Plugin API: set(key, value)
                 await SecureStorage.set(key, jsonString);
+                // Drop any fallback copy left by an earlier failed write, so it can
+                // never be read back in place of this newer value.
+                await Preferences.remove({ key: `secure_${key}` });
             } else {
                 // Fallback for web/dev
                 await Preferences.set({ key: `secure_${key}`, value: jsonString });
@@ -36,27 +39,29 @@ export class SecureStorageService {
     static async get<T>(key: string): Promise<T | null> {
         let value: string | null = null;
         let migrated = false;
+        const isNative = Capacitor.isNativePlatform();
 
-        // 1. Try Secure Storage (Native only)
-        if (Capacitor.isNativePlatform()) {
+        // 1. Check Preferences. On the web this is the only store. On a phone a copy
+        //    here is either data from an older build or a write that fell back
+        //    because secure storage failed (set() removes it after every good
+        //    secure write), so when present it is the newest value and wins.
+        const prefResult = await Preferences.get({ key: `secure_${key}` });
+        if (prefResult.value) {
+            value = prefResult.value;
+            migrated = isNative;
+        }
+
+        // 2. Otherwise try Secure Storage (Native only)
+        if (!value && isNative) {
             try {
                 // Plugin API: get(key) returns Promise<DataType | null>
                 // Since we stored a string, it should return a string
                 const result = await SecureStorage.get(key);
-                if (result !== null) {
+                if (result != null) {
                     value = result as string;
                 }
             } catch {
-                // Key not found or other error, proceed to check insecure storage
-            }
-        }
-
-        // 2. If not found, check Insecure Preferences (Migration Path)
-        if (!value) {
-            const prefResult = await Preferences.get({ key: `secure_${key}` });
-            value = prefResult.value;
-            if (value && Capacitor.isNativePlatform()) {
-                migrated = true;
+                // Key not found or other error
             }
         }
 
