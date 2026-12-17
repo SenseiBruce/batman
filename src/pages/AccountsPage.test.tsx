@@ -76,8 +76,23 @@ describe('Accounts page', () => {
       fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '-5' } });
       fireEvent.click(screen.getByRole('button', { name: 'Transfer Now' }));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Enter an amount above zero.');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Enter an amount of at least ₹0.01.'
+      );
       expect(byName('HDFC')?.balance).toBe(10000);
+    });
+
+    it('refuses an amount that rounds to zero paise', async () => {
+      await renderWith(two);
+      fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+      fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.004' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Transfer Now' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Enter an amount of at least ₹0.01.'
+      );
+      expect(screen.getByText('Transfer Funds')).toBeInTheDocument();
+      expect(byName('Cash')?.balance).toBe(200);
     });
 
     it('moves the other side away when From is set to the same account', async () => {

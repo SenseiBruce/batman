@@ -44,8 +44,8 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         e.preventDefault();
         if (saving) return;
         const value = Number(amount);
-        if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
-            setError('Enter an amount above zero.');
+        if (!amount.trim() || !Number.isFinite(value) || Math.round(value * 100) <= 0) {
+            setError('Enter an amount of at least ₹0.01.');
             return;
         }
         if (!sourceId || !destId || sourceId === destId) {

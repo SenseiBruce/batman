@@ -82,10 +82,10 @@ describe('AccountService', () => {
       );
     });
 
-    it.each([0, -50, NaN, Infinity])('refuses the amount %s', async (amount) => {
+    it.each([0, -50, 0.004, NaN, Infinity])('refuses the amount %s', async (amount) => {
       await expect(
         AccountService.performTransfer(byName('HDFC').id, byName('Cash').id, amount)
-      ).rejects.toThrow('Enter an amount above zero.');
+      ).rejects.toThrow('Enter an amount of at least ₹0.01.');
       expect(byName('HDFC').balance).toBe(10000);
     });
 

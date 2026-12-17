@@ -87,10 +87,11 @@ export class AccountService {
         if (sourceId === destId) {
             throw new Error('Pick two different accounts.');
         }
-        if (!Number.isFinite(amount) || amount <= 0) {
-            throw new Error('Enter an amount above zero.');
+        const value = Number.isFinite(amount) ? toPaise(amount) : 0;
+        if (value <= 0) {
+            // Also catches amounts under half a paisa, which round to nothing.
+            throw new Error('Enter an amount of at least ₹0.01.');
         }
-        const value = toPaise(amount);
         const accounts = await this.getAccounts();
         if (!accounts.some(a => a.id === sourceId) || !accounts.some(a => a.id === destId)) {
             throw new Error('That account no longer exists.');
