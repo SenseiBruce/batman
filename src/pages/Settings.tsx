@@ -10,13 +10,14 @@ import { exportSmsDebugData } from '../services/smsService';
 import { SecureStorageService } from '../services/secureStorageService';
 import { loadGeminiKey } from '../services/geminiKeyStore';
 import { useCurrency, CURRENCIES, CurrencyCode } from '../contexts/CurrencyContext';
-import { Lock, Shield, Key, Bot, Clock, BookOpen, Globe } from 'lucide-react';
+import { Shield, Key, Bot, Clock, BookOpen, Globe } from 'lucide-react';
 import { log } from '../utils/logger';
 import { formatAboutTagline } from '../utils/aboutTaglineCopy';
 import { ApiKeyModal } from '../components/settings/ApiKeyModal';
 import { PinChangeModal } from '../components/settings/PinChangeModal';
 import { PinPromptModal } from '../components/settings/PinPromptModal';
 import { BackupRestorePanel } from '../components/settings/BackupRestorePanel';
+import { DataEncryptionStatus } from '../components/settings/DataEncryptionStatus';
 import { formatHourlyWage } from '../utils/hourlyWageCopy';
 import { formatDefaultCooldown } from '../utils/defaultCooldownCopy';
 import { formatSelectedCurrency } from '../utils/currencyCopy';
@@ -257,13 +258,7 @@ const Settings: React.FC<SettingsProps> = ({ onClearTransactions }) => {
             <Shield className="w-5 h-5 text-purple-400" />
             Security
           </h3>
-          <div className="flex items-center justify-between py-2 mb-2">
-            <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-green-400" />
-              <span className="text-sm text-gray-300">Data Encryption</span>
-            </div>
-            <span className="text-xs text-green-400 bg-green-400/10 px-2 py-1 rounded">Active</span>
-          </div>
+          <DataEncryptionStatus />
           {(hasBiometric || hasAppPin) && (
             <div className="flex items-center justify-between py-2 mb-2">
               <span className="text-sm text-gray-300">{hasBiometric ? 'Biometric App Lock' : 'App Lock (PIN)'}</span>
