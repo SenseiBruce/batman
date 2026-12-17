@@ -151,7 +151,7 @@ describe('SecureStorageService', () => {
 
       await SecureStorageService.set('goals', [{ id: 'g1' }]);
 
-      expect(prefs.get('secure_goals')).toBe(JSON.stringify([{ id: 'g1' }]));
+      expect(prefs.get('secure_fallback:goals')).toBe(JSON.stringify([{ id: 'g1' }]));
       await expect(SecureStorageService.get('goals')).resolves.toEqual([{ id: 'g1' }]);
     });
 
@@ -163,19 +163,44 @@ describe('SecureStorageService', () => {
       await expect(SecureStorageService.get('transactions')).resolves.toEqual([{ id: 'new' }]);
       // The newer value is moved into the vault, so the next read still has it.
       expect(JSON.parse(vault.get('transactions')!)).toEqual([{ id: 'new' }]);
-      expect(prefs.has('secure_transactions')).toBe(false);
+      expect(prefs.has('secure_fallback:transactions')).toBe(false);
       await expect(SecureStorageService.get('transactions')).resolves.toEqual([{ id: 'new' }]);
+    });
+
+    it('keeps the fallback while the vault still cannot write', async () => {
+      await SecureStorageService.set('goals', ['old']);
+      vi.mocked(SecureStorage.set).mockRejectedValue(new Error('no screen lock'));
+      await SecureStorageService.set('goals', ['new']);
+
+      await expect(SecureStorageService.get('goals')).resolves.toEqual(['new']);
+      expect(prefs.get('secure_fallback:goals')).toBe('["new"]');
     });
 
     it('drops the fallback copy once the vault can write again', async () => {
       vi.mocked(SecureStorage.set).mockRejectedValueOnce(new Error('no screen lock'));
       await SecureStorageService.set('goals', ['fallback']);
-      expect(prefs.has('secure_goals')).toBe(true);
+      expect(prefs.has('secure_fallback:goals')).toBe(true);
 
       await SecureStorageService.set('goals', ['newest']);
 
-      expect(prefs.has('secure_goals')).toBe(false);
+      expect(prefs.has('secure_fallback:goals')).toBe(false);
       await expect(SecureStorageService.get('goals')).resolves.toEqual(['newest']);
+    });
+
+    it('prefers the vault over a copy an older build left in Preferences', async () => {
+      // Older builds wrote failed secure writes here and never removed them,
+      // so such a copy can be older than the vault.
+      vault.set('goals', '["vault"]');
+      prefs.set('secure_goals', '["stale"]');
+
+      await expect(SecureStorageService.get('goals')).resolves.toEqual(['vault']);
+      expect(vault.get('goals')).toBe('["vault"]');
+    });
+
+    it('removes an older build copy after a good write', async () => {
+      prefs.set('secure_goals', '["stale"]');
+      await SecureStorageService.set('goals', ['fresh']);
+      expect(prefs.has('secure_goals')).toBe(false);
     });
 
     it('reads Preferences when the vault cannot read', async () => {
@@ -186,19 +211,22 @@ describe('SecureStorageService', () => {
       await expect(SecureStorageService.get('goals')).resolves.toEqual([1]);
     });
 
-    it('remove clears both stores, even if the vault throws', async () => {
+    it('remove clears every copy, even if the vault throws', async () => {
       vault.set('goals', '[]');
       prefs.set('secure_goals', '[]');
+      prefs.set('secure_fallback:goals', '[]');
       vi.mocked(SecureStorage.remove).mockRejectedValueOnce(new Error('not found'));
 
       await SecureStorageService.remove('goals');
 
       expect(prefs.has('secure_goals')).toBe(false);
+      expect(prefs.has('secure_fallback:goals')).toBe(false);
     });
 
     it('clear empties the vault and the Preferences copies, even if the vault throws', async () => {
       vault.set('transactions', '[]');
       prefs.set('secure_goals', '[]');
+      prefs.set('secure_fallback:transactions', '[]');
       prefs.set('theme', 'dark');
       vi.mocked(SecureStorage.clear).mockRejectedValueOnce(new Error('keystore busy'));
 
