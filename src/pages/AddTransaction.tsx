@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { parseSms, generateId } from '../utils/parser';
-import { Transaction, Category } from '../types';
+import { parseSmsToTransaction } from '../services/smsService';
+import { buildManualTransaction } from '../utils/manualTransaction';
+import { localDay } from '../utils/localDate';
+import { Transaction, Category, TransactionType } from '../types';
 
 import { DEFAULT_CATEGORIES } from '../constants';
 import { useCurrency } from '../contexts/CurrencyContext';
@@ -19,49 +22,74 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) =>
 
   const [mode, setMode] = useState<'manual' | 'sms'>(state ? 'manual' : 'sms');
   const [smsText, setSmsText] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Manual State
+  const today = localDay(new Date());
   const [amount, setAmount] = useState(state?.initialAmount?.toString() || '');
   const [merchant, setMerchant] = useState(state?.initialMerchant || '');
-  const [category, setCategory] = useState(state?.initialCategory || DEFAULT_CATEGORIES[0].name);
-  const [type] = useState<'debit' | 'credit'>('debit');
+  const [category, setCategory] = useState(
+    state?.initialCategory || categories[0]?.name || DEFAULT_CATEGORIES[0].name
+  );
+  const [type, setType] = useState<TransactionType>('debit');
+  const [day, setDay] = useState(today);
 
-  const handleSmsParse = () => {
-    if (!smsText.trim()) return;
+  const switchMode = (next: 'manual' | 'sms') => {
+    setMode(next);
+    setError(null);
+  };
 
-    const parsed = parseSms(smsText);
-    if (parsed && parsed.amount) {
-      const newTransaction: Transaction = {
-        id: generateId(),
-        amount: parsed.amount,
-        merchant: parsed.merchant || 'Unknown',
-        type: parsed.type || 'debit',
-        category: parsed.category || 'Other',
-        date: new Date().toISOString(),
-        isManual: false,
-        rawSms: smsText
-      };
-      onAdd(newTransaction);
-      navigate('/');
-    } else {
-      alert("Could not parse transaction details from this text. Try manual entry.");
+  const handleSmsParse = async () => {
+    if (!smsText.trim() || parsing) return;
+    setParsing(true);
+    setError(null);
+
+    try {
+      // The full SMS parser reads lakh amounts, payees and the date in the message.
+      const parsed = await parseSmsToTransaction(smsText, new Date().toISOString(), '');
+      if (parsed) {
+        onAdd({ ...parsed, isPending: false });
+        navigate('/');
+        return;
+      }
+
+      // Not a bank alert the parser knows: fall back to the simple reader.
+      const simple = parseSms(smsText);
+      if (simple && simple.amount) {
+        onAdd({
+          id: generateId(),
+          amount: simple.amount,
+          merchant: simple.merchant || 'Unknown',
+          type: simple.type || 'debit',
+          category: simple.category || 'Other',
+          date: new Date().toISOString(),
+          isManual: false,
+          rawSms: smsText,
+        });
+        navigate('/');
+        return;
+      }
+
+      setError('Could not read an amount from this text. Try manual entry.');
+    } catch {
+      setError('Could not read this SMS. Try manual entry.');
+    } finally {
+      setParsing(false);
     }
   };
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amount || !merchant) return;
-
-    const newTransaction: Transaction = {
-      id: generateId(),
-      amount: parseFloat(amount),
-      merchant,
-      type,
-      category,
-      date: new Date().toISOString(),
-      isManual: true,
-    };
-    onAdd(newTransaction);
+    const result = buildManualTransaction(
+      { amount, merchant, category, type, day },
+      generateId()
+    );
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onAdd(result.transaction);
     navigate('/');
   };
 
@@ -80,13 +108,13 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) =>
       <div className="bg-gray-800 p-1 rounded-lg flex mb-6">
         <button
           className={`flex-1 py-2 rounded-md text-sm font-medium transition-colors ${mode === 'sms' ? 'bg-gray-700 text-white' : 'text-gray-400'}`}
-          onClick={() => setMode('sms')}
+          onClick={() => switchMode('sms')}
         >
           Parse SMS
         </button>
         <button
           className={`flex-1 py-2 rounded-md text-sm font-medium transition-colors ${mode === 'manual' ? 'bg-gray-700 text-white' : 'text-gray-400'}`}
-          onClick={() => setMode('manual')}
+          onClick={() => switchMode('manual')}
         >
           Manual Entry
         </button>
@@ -104,6 +132,7 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) =>
             placeholder="Paste a bank transaction SMS here..."
             value={smsText}
             onChange={(e) => setSmsText(e.target.value)}
+            aria-label="Bank SMS text"
           />
 
           <button
@@ -115,22 +144,46 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) =>
 
           <button
             onClick={handleSmsParse}
-            disabled={!smsText.trim()}
+            disabled={!smsText.trim() || parsing}
             className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:text-gray-500 text-white font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2"
           >
-            <span>Parse & Add</span>
+            <span>{parsing ? 'Reading…' : 'Parse & Add'}</span>
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></svg>
           </button>
+
+          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
         </div>
       ) : (
-        <form onSubmit={handleManualSubmit} className="space-y-4">
+        <form onSubmit={handleManualSubmit} noValidate className="space-y-4">
+          <div className="bg-gray-800 p-1 rounded-lg flex" role="group" aria-label="Transaction type">
+            <button
+              type="button"
+              aria-pressed={type === 'debit'}
+              onClick={() => setType('debit')}
+              className={`flex-1 py-2 rounded-md text-sm font-medium transition-colors ${type === 'debit' ? 'bg-red-500/20 text-red-300' : 'text-gray-400'}`}
+            >
+              Expense
+            </button>
+            <button
+              type="button"
+              aria-pressed={type === 'credit'}
+              onClick={() => setType('credit')}
+              className={`flex-1 py-2 rounded-md text-sm font-medium transition-colors ${type === 'credit' ? 'bg-green-500/20 text-green-300' : 'text-gray-400'}`}
+            >
+              Income
+            </button>
+          </div>
+
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Amount</label>
+            <label htmlFor="add-amount" className="block text-sm text-gray-400 mb-1">Amount</label>
             <div className="relative">
               <span className="absolute left-4 top-3.5 text-gray-500">{currencySymbol}</span>
               <input
+                id="add-amount"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
+                min="0.01"
                 required
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
@@ -141,20 +194,37 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) =>
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Merchant / Description</label>
+            <label htmlFor="add-merchant" className="block text-sm text-gray-400 mb-1">
+              {type === 'credit' ? 'Source / Description' : 'Merchant / Description'}
+            </label>
             <input
+              id="add-merchant"
               type="text"
               required
               value={merchant}
               onChange={e => setMerchant(e.target.value)}
               className="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"
-              placeholder="e.g. Starbucks, Uber"
+              placeholder={type === 'credit' ? 'e.g. Salary, Refund' : 'e.g. Starbucks, Uber'}
             />
           </div>
 
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Category</label>
+            <label htmlFor="add-date" className="block text-sm text-gray-400 mb-1">Date</label>
+            <input
+              id="add-date"
+              type="date"
+              required
+              max={today}
+              value={day}
+              onChange={e => setDay(e.target.value)}
+              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 [color-scheme:dark]"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="add-category" className="block text-sm text-gray-400 mb-1">Category</label>
             <select
+              id="add-category"
               value={category}
               onChange={e => setCategory(e.target.value)}
               className="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
@@ -164,6 +234,8 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) =>
               ))}
             </select>
           </div>
+
+          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
 
           <button
             type="submit"
