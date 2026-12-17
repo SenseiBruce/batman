@@ -4,6 +4,7 @@ import { parseSms, generateId } from '../utils/parser';
 import { parseSmsToTransaction } from '../services/smsService';
 import { buildManualTransaction } from '../utils/manualTransaction';
 import { localDay } from '../utils/localDate';
+import { dedupeTransactions } from '../utils/transactionDedup';
 import { Transaction, Category, TransactionType } from '../types';
 
 import { DEFAULT_CATEGORIES } from '../constants';
@@ -12,9 +13,11 @@ import { useCurrency } from '../contexts/CurrencyContext';
 interface AddTransactionProps {
   onAdd: (t: Transaction) => void;
   categories: Category[];
+  /** Saved transactions, so a pasted SMS that is already there is not added twice. */
+  transactions?: Transaction[];
 }
 
-const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) => {
+const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, transactions = [] }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { currencySymbol } = useCurrency();
@@ -49,6 +52,13 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories }) =>
       // The full SMS parser reads lakh amounts, payees and the date in the message.
       const parsed = await parseSmsToTransaction(smsText, new Date().toISOString(), '');
       if (parsed) {
+        const alreadySaved =
+          transactions.some(t => t.id === parsed.id) ||
+          dedupeTransactions(transactions, [parsed]).skipped > 0;
+        if (alreadySaved) {
+          setError('This SMS is already in your transactions.');
+          return;
+        }
         onAdd({ ...parsed, isPending: false });
         navigate('/');
         return;

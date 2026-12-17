@@ -25,11 +25,14 @@ const categories: Category[] = [
   { id: '2', name: 'Other', color: '#9CA3AF', icon: '📦', budget: 1000 },
 ];
 
-function renderPage(onAdd: (t: Transaction) => void, state?: unknown) {
+function renderPage(onAdd: (t: Transaction) => void, state?: unknown, saved: Transaction[] = []) {
   render(
     <MemoryRouter initialEntries={[{ pathname: '/add', state }]}>
       <Routes>
-        <Route path="/add" element={<AddTransaction onAdd={onAdd} categories={categories} />} />
+        <Route
+          path="/add"
+          element={<AddTransaction onAdd={onAdd} categories={categories} transactions={saved} />}
+        />
         <Route path="/" element={<p>Home screen</p>} />
       </Routes>
     </MemoryRouter>
@@ -172,6 +175,32 @@ describe('Add Transaction', () => {
         ''
       );
       expect(onAdd).toHaveBeenCalledWith({ ...parsed, isPending: false });
+    });
+
+    it.each([
+      ['the same id', { id: 'sms-REF123' }],
+      ['the same day, payee, amount and type', { id: 'other-id' }],
+    ])('does not add an SMS already saved with %s', async (_label, overrides) => {
+      const parsed: Transaction = {
+        id: 'sms-REF123',
+        amount: 450,
+        type: 'debit',
+        category: 'Food & Dining',
+        merchant: 'SWIGGY',
+        date: '2025-11-23T00:00:00.000Z',
+        isManual: false,
+        isPending: true,
+      };
+      vi.mocked(parseSmsToTransaction).mockResolvedValue(parsed);
+      const onAdd = vi.fn();
+      renderPage(onAdd, undefined, [{ ...parsed, isPending: false, ...overrides }]);
+
+      paste('Rs 450 debited at SWIGGY on 23-Nov-25 Ref REF123');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This SMS is already in your transactions.'
+      );
+      expect(onAdd).not.toHaveBeenCalled();
     });
 
     it('falls back to the simple reader for text the full parser skips', async () => {
