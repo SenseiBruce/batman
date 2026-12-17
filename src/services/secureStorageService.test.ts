@@ -29,9 +29,7 @@ vi.mock('@aparajita/capacitor-secure-storage', () => ({
     set: vi.fn(async (key: string, value: string) => {
       vault.set(key, value);
     }),
-    remove: vi.fn(async (key: string) => {
-      vault.delete(key);
-    }),
+    remove: vi.fn(async (key: string) => vault.delete(key)),
     clear: vi.fn(async () => {
       vault.clear();
     }),
@@ -62,9 +60,7 @@ describe('SecureStorageService', () => {
     vi.mocked(SecureStorage.set).mockImplementation(async (key: string, value: unknown) => {
       vault.set(key, value as string);
     });
-    vi.mocked(SecureStorage.remove).mockImplementation(async (key: string) => {
-      vault.delete(key);
-    });
+    vi.mocked(SecureStorage.remove).mockImplementation(async (key: string) => vault.delete(key));
     vi.mocked(SecureStorage.clear).mockImplementation(async () => {
       vault.clear();
     });
