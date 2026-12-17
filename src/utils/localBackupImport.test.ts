@@ -42,6 +42,33 @@ describe('parseLocalBackup', () => {
     );
   });
 
+  it('accepts accounts, split bills and friends', () => {
+    const result = parseLocalBackup(
+      backupText({
+        accounts: [{ id: 'a1', name: 'Wallet', balance: 0 }],
+        splitExpenses: [{ id: 's1', participants: [] }],
+        friends: [{ id: 'f1', name: 'Asha' }],
+      })
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.backup.data).sort()).toEqual(['accounts', 'friends', 'splitExpenses']);
+  });
+
+  it('rejects a friend without a name', () => {
+    expect(parseLocalBackup(backupText({ friends: [{ id: 'f1' }] }))).toEqual({
+      ok: false,
+      error: 'Friend 1 in the backup is missing its id or name.',
+    });
+  });
+
+  it('rejects accounts that are not a list', () => {
+    expect(parseLocalBackup(backupText({ accounts: { id: 'a1' } }))).toEqual({
+      ok: false,
+      error: "The backup's accounts is not a list.",
+    });
+  });
+
   it('leaves out keys that are null or missing so they are not wiped', () => {
     const result = parseLocalBackup(backupText({ goals: [{ id: 'g1', name: 'Trip' }] }));
     expect(result.ok && Object.keys(result.backup.data)).toEqual(['goals']);
