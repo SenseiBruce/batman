@@ -22,7 +22,7 @@ import { loadTxDateRange, saveTxDateRange } from '../utils/transactionDateRangeS
 import { loadTxAmountRange, saveTxAmountRange } from '../utils/transactionAmountRangeStorage';
 import { formatVisibleTxCount } from '../utils/visibleTxCount';
 import { formatFilteredSpend } from '../utils/filteredSpend';
-import { localDay, monthStart, shiftMonth } from '../utils/localDate';
+import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface TransactionsProps {
   transactions: Transaction[];
@@ -214,10 +214,8 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       // Exclude pending transactions (they are in the review queue)
       if (t.isPending) return false;
 
-      // Month filter - handle both ISO strings and date-only formats
-      const txDate = new Date(t.date);
-      const txMonth = `${txDate.getFullYear()}-${String(txDate.getMonth() + 1).padStart(2, '0')}`;
-      if (txMonth !== selectedMonth) return false;
+      // Month filter in local time; a date stored without a time keeps its written month
+      if (localMonth(t.date) !== selectedMonth) return false;
 
       // Search query
       if (searchQuery) {
