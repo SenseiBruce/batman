@@ -1,4 +1,4 @@
-import { SecureStorageService } from '../services/secureStorageService';
+import { readBackupValue } from './backupStorage';
 
 export const LOCAL_BACKUP_KEYS = [
   'transactions',
@@ -8,7 +8,13 @@ export const LOCAL_BACKUP_KEYS = [
   'hourly_wage',
   'default_cooldown',
   'subscriptions',
+  'accounts',
+  'splitExpenses',
+  'friends',
 ] as const;
+
+/** Everything but transactions, which cloud backup stores in chunks. */
+export const BACKUP_DOCUMENT_KEYS = LOCAL_BACKUP_KEYS.filter((key) => key !== 'transactions');
 
 export type LocalBackupPayload = {
   exportedAt: string;
@@ -16,7 +22,7 @@ export type LocalBackupPayload = {
 };
 
 export async function collectLocalBackup(
-  get: <T>(key: string) => Promise<T | null> = SecureStorageService.get.bind(SecureStorageService),
+  get: <T>(key: string) => Promise<T | null> = readBackupValue,
   now: Date = new Date()
 ): Promise<LocalBackupPayload> {
   const data: Record<string, unknown> = {};

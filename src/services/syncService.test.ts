@@ -30,6 +30,17 @@ vi.mock('./secureStorageService', () => ({
   },
 }));
 
+const { prefs } = vi.hoisted(() => ({ prefs: new Map<string, string>() }));
+
+vi.mock('@capacitor/preferences', () => ({
+  Preferences: {
+    get: async ({ key }: { key: string }) => ({ value: prefs.get(key) ?? null }),
+    set: async ({ key, value }: { key: string; value: string }) => {
+      prefs.set(key, value);
+    },
+  },
+}));
+
 vi.mock('./cloudAuthService', () => ({
   CloudAuthService: {
     getCurrentUser: (...args: unknown[]) => getCurrentUser(...args),
@@ -46,6 +57,7 @@ describe('SyncService', () => {
     storageSet.mockReset();
     setDoc.mockReset().mockResolvedValue(undefined);
     getDoc.mockReset();
+    prefs.clear();
   });
 
   it('throws when no user is signed in', async () => {
@@ -97,6 +109,45 @@ describe('SyncService', () => {
 
     await expect(SyncService.restoreFromCloud()).resolves.toBe(true);
     expect(storageSet).toHaveBeenCalledWith('subscriptions', subs);
+  });
+
+  it('backs up accounts, split bills and friends', async () => {
+    getCurrentUser.mockResolvedValue({ uid: 'user-1' });
+    const accounts = [{ id: 'a1', name: 'Wallet' }];
+    storageGet.mockImplementation(async (key: string) => (key === 'accounts' ? accounts : null));
+    prefs.set('splitExpenses', JSON.stringify([{ id: 's1' }]));
+    prefs.set('friends', JSON.stringify([{ id: 'f1', name: 'Asha' }]));
+
+    await expect(SyncService.backupToCloud()).resolves.toBe(true);
+    const written = Object.fromEntries(
+      setDoc.mock.calls.map(([path, body]) => [path, (body as { value?: unknown }).value])
+    );
+    expect(written['users/user-1/data/accounts']).toEqual(accounts);
+    expect(written['users/user-1/data/splitExpenses']).toEqual([{ id: 's1' }]);
+    expect(written['users/user-1/data/friends']).toEqual([{ id: 'f1', name: 'Asha' }]);
+  });
+
+  it('restores split bills and friends to where Split Bills reads them', async () => {
+    getCurrentUser.mockResolvedValue({ uid: 'user-1' });
+    getDoc.mockImplementation(async (path: string) => {
+      if (path === 'users/user-1') return { exists: () => true };
+      if (path === 'users/user-1/data/splitExpenses') {
+        return { exists: () => true, data: () => ({ value: [{ id: 's1' }] }) };
+      }
+      if (path === 'users/user-1/data/friends') {
+        return { exists: () => true, data: () => ({ value: [{ id: 'f1', name: 'Asha' }] }) };
+      }
+      if (path === 'users/user-1/data/accounts') {
+        return { exists: () => true, data: () => ({ value: [{ id: 'a1', name: 'Wallet' }] }) };
+      }
+      return { exists: () => false };
+    });
+
+    await expect(SyncService.restoreFromCloud()).resolves.toBe(true);
+    expect(JSON.parse(prefs.get('splitExpenses')!)).toEqual([{ id: 's1' }]);
+    expect(JSON.parse(prefs.get('friends')!)).toEqual([{ id: 'f1', name: 'Asha' }]);
+    expect(storageSet).toHaveBeenCalledWith('accounts', [{ id: 'a1', name: 'Wallet' }]);
+    expect(storageSet).not.toHaveBeenCalledWith('friends', expect.anything());
   });
 
   it('returns false when no cloud backup exists', async () => {

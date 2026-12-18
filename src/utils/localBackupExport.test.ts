@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { backupFilename, collectLocalBackup, LOCAL_BACKUP_KEYS } from './localBackupExport';
+import {
+  BACKUP_DOCUMENT_KEYS,
+  backupFilename,
+  collectLocalBackup,
+  LOCAL_BACKUP_KEYS,
+} from './localBackupExport';
 
 describe('localBackupExport', () => {
   it('names the file with the UTC calendar day', () => {
@@ -23,5 +28,14 @@ describe('localBackupExport', () => {
     expect(payload.data.goals).toEqual([{ id: 'g1' }]);
     expect(payload.data.transactions).toBeNull();
     expect(calls).toHaveLength(LOCAL_BACKUP_KEYS.length);
+  });
+
+  it('backs up accounts, split bills and friends', () => {
+    expect(LOCAL_BACKUP_KEYS).toEqual(expect.arrayContaining(['accounts', 'splitExpenses', 'friends']));
+  });
+
+  it('keeps transactions out of the cloud document keys only', () => {
+    expect(BACKUP_DOCUMENT_KEYS).not.toContain('transactions');
+    expect(BACKUP_DOCUMENT_KEYS).toHaveLength(LOCAL_BACKUP_KEYS.length - 1);
   });
 });
