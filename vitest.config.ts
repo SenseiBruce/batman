@@ -11,7 +11,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       include: [
+        'src/services/accountService.ts',
         'src/services/budgetService.ts',
+        'src/services/encryptionService.ts',
+        'src/services/secureStorageService.ts',
         'src/services/syncService.ts',
         'src/services/geminiCategorizationService.ts',
         'src/services/geminiService.ts',
@@ -20,6 +23,7 @@ export default defineConfig({
         'src/utils/parser.ts',
         'src/utils/budgetAnalysisSummary.ts',
         'src/utils/localBackupExport.ts',
+        'src/utils/manualTransaction.ts',
         'src/utils/subscriptionSummary.ts',
         'src/utils/goalsSummary.ts',
         'src/utils/topMerchantsSummary.ts',
