@@ -11,6 +11,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       include: [
+        'src/services/accountService.ts',
         'src/services/budgetService.ts',
         'src/services/encryptionService.ts',
         'src/services/secureStorageService.ts',
