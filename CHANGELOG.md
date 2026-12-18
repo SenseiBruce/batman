@@ -4,6 +4,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Settings shows how your data is really stored. It used to say "Data Encryption: Active" everywhere. Now it says On on a phone (encrypted with the Android Keystore or iOS Keychain), Partial when some items could not be saved to secure storage and are kept unencrypted, and Off in the browser. It also says that split bills, friends and learned categories are kept in regular app storage.
 - Budget Analysis and the monthly budget rollover count every payment of the month. Before, spending on the last day of the month after midnight was left out, and in time zones west of UTC a date the bank sent without a time could fall into the month before.
 - Accounts can move money between accounts with Transfer, and tapping an account lets you rename it, fix its balance, change its type, make it the default or delete it (the last account stays). Adding an account with a blank name now says so instead of doing nothing, and a blank balance starts at zero. Transfers refuse zero, negative (or under ₹0.01) and same-account moves and keep balances to the paisa.
 - Add Transaction can record income as well as expenses, and takes a date, so cash spent yesterday lands on the right day (future dates are refused). A zero, negative or unreadable amount now shows a message instead of saving or silently doing nothing.
