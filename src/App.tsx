@@ -480,7 +480,7 @@ const App: React.FC = () => {
                 <Route path="/transactions" element={
                   <Transactions transactions={transactions} categories={categories} onDelete={deleteTransaction} onAdd={addTransaction} onBulkAdd={addBulkTransactions} onUpdate={updateTransaction} />
                 } />
-                <Route path="/add" element={<AddTransaction onAdd={addTransaction} categories={categories} />} />
+                <Route path="/add" element={<AddTransaction onAdd={addTransaction} categories={categories} transactions={transactions} />} />
                 <Route path="/jarvis" element={
                   <Jarvis transactions={transactions} />
                 } />
