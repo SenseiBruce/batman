@@ -4,6 +4,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Subscription due dates follow your own calendar. A plan paid just after midnight in India was filed a day early, so its next due date and its renewal reminder came a day early too. A due date that has passed now moves on to the next one when you open Subscriptions, so reminders keep coming without pressing Refresh, and the Next due date shows the right day in every time zone.
 - Backups now include your accounts, split bills and friends. Download local backup, Restore from file and cloud Backup/Restore used to leave them out, so a restore on a new phone lost them. Older backup files still restore as before.
 - Settings shows how your data is really stored. It used to say "Data Encryption: Active" everywhere. Now it says On on a phone (encrypted with the Android Keystore or iOS Keychain), Partial when some items could not be saved to secure storage and are kept unencrypted, and Off in the browser. It also says that split bills, friends and learned categories are kept in regular app storage.
 - Budget Analysis and the monthly budget rollover count every payment of the month. Before, spending on the last day of the month after midnight was left out, and in time zones west of UTC a date the bank sent without a time could fall into the month before.
