@@ -12,6 +12,8 @@ export default defineConfig({
       reporter: ['text', 'html'],
       include: [
         'src/services/budgetService.ts',
+        'src/services/encryptionService.ts',
+        'src/services/secureStorageService.ts',
         'src/services/syncService.ts',
         'src/services/geminiCategorizationService.ts',
         'src/services/geminiService.ts',
