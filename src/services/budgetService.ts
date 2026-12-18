@@ -1,4 +1,5 @@
 import { Category, Transaction, BudgetConfig } from '../types';
+import { localDay } from '../utils/localDate';
 
 /**
  * Service for handling advanced budgeting logic
@@ -15,7 +16,13 @@ export class BudgetService {
     }
 
     /**
-     * Calculate spending for a specific category in a given period
+     * Calculate spending for a specific category in a given period.
+     *
+     * The period is whole days in the phone's own time zone, from the day of
+     * periodStart to the day of periodEnd, both included. Each payment counts
+     * on its local day (a date the bank sent without a time keeps its written
+     * day), so a payment at 1 AM on the 1st, or any time on the last day of
+     * the month, lands in the right period.
      */
     static calculateSpent(
         category: Category,
@@ -23,15 +30,15 @@ export class BudgetService {
         periodStart: Date,
         periodEnd: Date
     ): number {
+        const firstDay = localDay(periodStart);
+        const lastDay = localDay(periodEnd);
+        if (!firstDay || !lastDay) return 0;
+
         return transactions
             .filter(t => {
-                const txDate = new Date(t.date);
-                return (
-                    t.category === category.name &&
-                    t.type === 'debit' &&
-                    txDate >= periodStart &&
-                    txDate <= periodEnd
-                );
+                if (t.category !== category.name || t.type !== 'debit') return false;
+                const day = localDay(t.date);
+                return day !== '' && day >= firstDay && day <= lastDay;
             })
             .reduce((sum, t) => sum + t.amount, 0);
     }
