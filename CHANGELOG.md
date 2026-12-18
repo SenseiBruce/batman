@@ -4,6 +4,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Impulse Control (wishlist) shows prices in your currency instead of a dollar sign, and Copy summary uses the same format. The Unlocks in countdown now keeps moving while the page is open and shows days for long waits. A wish can be given up while it is still cooling down, any wish can be deleted (✕, after a confirm), and a wish needs a price above 0.
 - Savings goals can be deleted (✕ on the goal, after a confirm). A goal needs a name and a target above 0, so a typo can no longer make a goal that shows NaN% or Infinity%. Typing a minus amount takes money out of a goal (never below zero), and a goal that drops under its target is no longer marked completed. Amounts like 1,45,000 are read in full instead of as 1.
 - Subscription due dates follow your own calendar. A plan paid just after midnight in India was filed a day early, so its next due date and its renewal reminder came a day early too. A due date that has passed now moves on to the next one when you open Subscriptions, so reminders keep coming without pressing Refresh, and the Next due date shows the right day in every time zone.
 - Backups now include your accounts, split bills and friends. Download local backup, Restore from file and cloud Backup/Restore used to leave them out, so a restore on a new phone lost them. Older backup files still restore as before.

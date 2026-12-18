@@ -5,6 +5,13 @@ import { Clock, Plus, Check, X, ShieldAlert } from 'lucide-react';
 import { TimeCostDisplay } from '../components/TimeCostDisplay';
 import { SecureStorageService } from '../services/secureStorageService';
 import { formatWishlistSummary } from '../utils/wishlistSummary';
+import { useCurrency } from '../contexts/CurrencyContext';
+import {
+    cooldownProgress,
+    cooldownRemaining,
+    formatCooldown,
+    parseWishlistPrice,
+} from '../utils/wishlistCooldown';
 
 interface WishlistPageProps {
     wishlist: WishlistItem[];
@@ -14,8 +21,9 @@ interface WishlistPageProps {
     onBuy: (item: WishlistItem) => void; // Converts to transaction
 }
 
-const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, onDelete: _onDelete, onBuy }) => {
+const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, onDelete, onBuy }) => {
     const navigate = useNavigate();
+    const { currencySymbol, formatAmount } = useCurrency();
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
     // New Item State
@@ -27,6 +35,9 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
     // Hourly Wage (for Time Cost display)
     const [hourlyWage, setHourlyWage] = useState(0);
     const [copied, setCopied] = useState(false);
+    // The clock the countdowns read; ticks so "Unlocks in" keeps moving.
+    const [now, setNow] = useState(() => Date.now());
+    const newItemPrice = parseWishlistPrice(newItemAmount);
 
     // Load wage on mount
     React.useEffect(() => {
@@ -36,12 +47,13 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
     }, []);
 
     const handleAddItem = () => {
-        if (!newItemName || !newItemAmount) return;
+        const name = newItemName.trim();
+        if (!name || newItemPrice === null) return;
 
         const newItem: WishlistItem = {
             id: `wish-${Date.now()}`,
-            name: newItemName,
-            amount: parseFloat(newItemAmount),
+            name,
+            amount: newItemPrice,
             note: newItemNote,
             dateAdded: new Date().toISOString(),
             cooldownHours: parseInt(newItemCooldown),
@@ -60,35 +72,31 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
         setNewItemCooldown('72');
     }
 
-    const getRemainingTime = (item: WishlistItem) => {
-        if (item.status !== 'locked') return 0;
-
-        const addedTime = new Date(item.dateAdded).getTime();
-        const unlockTime = addedTime + (item.cooldownHours * 60 * 60 * 1000);
-        const now = Date.now();
-        const remaining = unlockTime - now;
-
-        return remaining > 0 ? remaining : 0;
+    const giveUp = (item: WishlistItem) => {
+        if (window.confirm('Abandon this wish? It will be moved to archived.')) {
+            onUpdate({ ...item, status: 'abandoned' });
+        }
     };
 
-    const formatRemainingTime = (ms: number) => {
-        const hours = Math.floor(ms / (1000 * 60 * 60));
-        const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60));
-        return `${hours}h ${minutes}m`;
+    const remove = (item: WishlistItem) => {
+        if (window.confirm(`Delete "${item.name}" from the wishlist? It will not be archived.`)) {
+            onDelete(item.id);
+        }
     };
 
-    // Check for unlocks periodically or on render
+    // Unlock items whose cooldown has ended, and keep the countdowns moving.
     React.useEffect(() => {
-        const interval = setInterval(() => {
-            // Force re-render to update timers? 
-            // Better: Check unlock status and update ONLY if changed.
+        const check = () => {
+            const at = Date.now();
+            setNow(at);
             wishlist.forEach(item => {
-                const remaining = getRemainingTime(item);
-                if (item.status === 'locked' && remaining <= 0) {
+                if (item.status === 'locked' && cooldownRemaining(item, at) <= 0) {
                     onUpdate({ ...item, status: 'unlocked' });
                 }
             });
-        }, 10000); // Check every 10 seconds
+        };
+        check();
+        const interval = setInterval(check, 10000); // Check every 10 seconds
         return () => clearInterval(interval);
     }, [wishlist, onUpdate]);
 
@@ -111,7 +119,7 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                     onClick={async () => {
                         try {
                             await navigator.clipboard.writeText(
-                                formatWishlistSummary(wishlist, (n) => `₹${n}`),
+                                formatWishlistSummary(wishlist, formatAmount),
                             );
                             setCopied(true);
                             window.setTimeout(() => setCopied(false), 2000);
@@ -126,6 +134,7 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                 </button>
                 <button
                     onClick={() => setIsAddModalOpen(true)}
+                    aria-label="Add a wish"
                     className="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg"
                 >
                     <Plus className="w-5 h-5" />
@@ -142,11 +151,9 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                     </div>
                 ) : (
                     wishlist.filter(i => i.status !== 'purchased' && i.status !== 'abandoned').map(item => {
-                        const remaining = getRemainingTime(item);
+                        const remaining = cooldownRemaining(item, now);
                         const isLocked = item.status === 'locked' && remaining > 0;
-                        const progress = isLocked
-                            ? (1 - (remaining / (item.cooldownHours * 60 * 60 * 1000))) * 100
-                            : 100;
+                        const progress = isLocked ? cooldownProgress(item, now) : 100;
 
                         return (
                             <div key={item.id} className="bg-gray-800 rounded-xl p-4 border border-gray-700 relative overflow-hidden">
@@ -162,7 +169,17 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                                         {item.note && <p className="text-gray-400 text-sm">{item.note}</p>}
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-xl font-bold text-white">${item.amount}</p>
+                                        <div className="flex items-start justify-end gap-2">
+                                            <p className="text-xl font-bold text-white">{formatAmount(item.amount)}</p>
+                                            <button
+                                                type="button"
+                                                onClick={() => remove(item)}
+                                                aria-label={`Delete ${item.name}`}
+                                                className="text-gray-500 hover:text-red-400 text-sm leading-none px-1 pt-1"
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
                                         {hourlyWage > 0 && (
                                             <TimeCostDisplay amount={item.amount} hourlyWage={hourlyWage} className="justify-end" />
                                         )}
@@ -172,10 +189,17 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                                 {isLocked ? (
                                     <div className="bg-blue-900/20 border border-blue-900/50 rounded-lg p-3 flex items-center gap-3 mt-3">
                                         <Clock className="w-5 h-5 text-blue-400 animate-pulse" />
-                                        <div>
+                                        <div className="flex-1">
                                             <p className="text-blue-200 text-sm font-medium"> Cooling down...</p>
-                                            <p className="text-blue-400 text-xs">Unlocks in {formatRemainingTime(remaining)}</p>
+                                            <p className="text-blue-400 text-xs">Unlocks in {formatCooldown(remaining)}</p>
                                         </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => giveUp(item)}
+                                            className="text-red-300 hover:text-red-200 text-xs font-medium border border-red-800 rounded-lg px-2 py-1"
+                                        >
+                                            Give up
+                                        </button>
                                     </div>
                                 ) : (
                                     <div className="mt-4 flex gap-3">
@@ -186,11 +210,7 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                                             <Check className="w-4 h-4" /> Buy It
                                         </button>
                                         <button
-                                            onClick={() => {
-                                                if (confirm('Abandon this wish? It will be moved to archived.')) {
-                                                    onUpdate({ ...item, status: 'abandoned' });
-                                                }
-                                            }}
+                                            onClick={() => giveUp(item)}
                                             className="flex-1 bg-red-900/30 hover:bg-red-900/50 border border-red-800 py-2 rounded-lg text-red-200 font-medium flex items-center justify-center gap-2"
                                         >
                                             <X className="w-4 h-4" /> Abandon
@@ -221,7 +241,7 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                                 />
                             </div>
                             <div>
-                                <label className="text-sm text-gray-400">Price ($)</label>
+                                <label className="text-sm text-gray-400">Price ({currencySymbol})</label>
                                 <input
                                     type="number"
                                     value={newItemAmount}
@@ -265,7 +285,7 @@ const WishlistPage: React.FC<WishlistPageProps> = ({ wishlist, onAdd, onUpdate, 
                                 </button>
                                 <button
                                     onClick={handleAddItem}
-                                    disabled={!newItemName || !newItemAmount}
+                                    disabled={!newItemName.trim() || newItemPrice === null}
                                     className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl disabled:opacity-50"
                                 >
                                     Add to Wishlist
