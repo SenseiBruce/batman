@@ -4,6 +4,8 @@ import {
   cadenceFor,
   detectSubscriptions,
   mergeDetectedSubscriptions,
+  rollDueDatesForward,
+  upcomingDueDate,
   type Subscription,
 } from './subscriptionService';
 
@@ -143,6 +145,83 @@ describe('next due date', () => {
       pay('Daily Paper', 40, '2026-06-03'),
     ]);
     expect(subs[0].nextDueDate).toBe('2026-06-10');
+  });
+});
+
+describe('local calendar days', () => {
+  // 00:30 local time, whatever zone the tests run in. In India this is 19:00 UTC the
+  // day before, which used to put the payment and the next due date a day early.
+  const justAfterMidnight = (month: number, day: number) =>
+    new Date(2026, month - 1, day, 0, 30).toISOString();
+
+  it('keeps a payment made just after midnight on its own day', () => {
+    const subs = detect(
+      [3, 4, 5].map((month) => pay('NightPlan', 149, '', { date: justAfterMidnight(month, 5) }))
+    );
+    expect(subs).toHaveLength(1);
+    expect(subs[0]).toMatchObject({ lastPaymentDate: '2026-05-05', nextDueDate: '2026-06-05' });
+  });
+
+  it('keeps a weekly plan paid late at night on its weekday', () => {
+    const subs = detect([
+      pay('NightPaper', 40, '', { date: justAfterMidnight(5, 20) }),
+      pay('NightPaper', 40, '', { date: justAfterMidnight(5, 27) }),
+      pay('NightPaper', 40, '', { date: justAfterMidnight(6, 3) }),
+    ]);
+    expect(subs[0]).toMatchObject({ lastPaymentDate: '2026-06-03', nextDueDate: '2026-06-10' });
+  });
+});
+
+describe('upcomingDueDate', () => {
+  const plan = (nextDueDate: string, frequencyDays: number) => ({ nextDueDate, frequencyDays });
+
+  it('leaves a due date of today or later alone', () => {
+    expect(upcomingDueDate(plan('2026-06-10', 30), '2026-06-10')).toBe('2026-06-10');
+    expect(upcomingDueDate(plan('2026-07-01', 30), '2026-06-10')).toBe('2026-07-01');
+  });
+
+  it('moves a passed monthly date to the same day of a later month', () => {
+    expect(upcomingDueDate(plan('2026-05-05', 31), '2026-06-10')).toBe('2026-07-05');
+    expect(upcomingDueDate(plan('2026-06-05', 30), '2026-06-06')).toBe('2026-07-05');
+    expect(upcomingDueDate(plan('2025-11-20', 30), '2026-02-03')).toBe('2026-02-20');
+  });
+
+  it('keeps the 31st as the plan day after clamping in short months', () => {
+    expect(upcomingDueDate(plan('2026-01-31', 30), '2026-02-15')).toBe('2026-02-28');
+    expect(upcomingDueDate(plan('2026-01-31', 30), '2026-03-05')).toBe('2026-03-31');
+  });
+
+  it('moves quarterly and yearly plans by whole cycles', () => {
+    expect(upcomingDueDate(plan('2026-01-15', 91), '2026-06-10')).toBe('2026-07-15');
+    expect(upcomingDueDate(plan('2025-03-01', 365), '2026-06-10')).toBe('2027-03-01');
+  });
+
+  it('adds whole periods of days for other plans', () => {
+    expect(upcomingDueDate(plan('2026-06-03', 7), '2026-06-10')).toBe('2026-06-10');
+    expect(upcomingDueDate(plan('2026-06-03', 7), '2026-06-11')).toBe('2026-06-17');
+    expect(upcomingDueDate(plan('2026-05-01', 14), '2026-06-10')).toBe('2026-06-12');
+  });
+
+  it('leaves unreadable dates and plans with no frequency alone', () => {
+    expect(upcomingDueDate(plan('soon', 30), '2026-06-10')).toBe('soon');
+    expect(upcomingDueDate(plan('2026-05-01', 0), '2026-06-10')).toBe('2026-05-01');
+  });
+});
+
+describe('rollDueDatesForward', () => {
+  it('updates only the subscriptions whose due date has passed', () => {
+    const current: Subscription = {
+      id: 'a',
+      merchant: 'Streamly',
+      amount: 199,
+      lastPaymentDate: '2026-06-05',
+      nextDueDate: '2026-07-05',
+      frequencyDays: 30,
+    };
+    const passed: Subscription = { ...current, id: 'b', nextDueDate: '2026-05-20' };
+    const rolled = rollDueDatesForward([current, passed], '2026-06-10');
+    expect(rolled[0]).toBe(current);
+    expect(rolled[1]).toEqual({ ...passed, nextDueDate: '2026-06-20' });
   });
 });
 
