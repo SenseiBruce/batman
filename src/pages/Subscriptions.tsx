@@ -5,6 +5,7 @@ import {
   cadenceFor,
   detectSubscriptions,
   mergeDetectedSubscriptions,
+  rollDueDatesForward,
   Subscription,
 } from '../services/subscriptionService';
 import {
@@ -21,6 +22,13 @@ import {
 } from '../utils/subscriptionReminders';
 import { formatSubscriptionSummary } from '../utils/subscriptionSummary';
 import { localDay } from '../utils/localDate';
+
+/** A YYYY-MM-DD due date shown as that same day in the phone's own date format. */
+const showDay = (day: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
+  if (!match) return day;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).toLocaleDateString();
+};
 
 interface SubscriptionsProps {
   transactions: Transaction[];
@@ -44,9 +52,10 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
   useEffect(() => {
     const load = async () => {
       const stored = await getSubscriptions();
-      let list = stored;
-      if (stored.length === 0) {
-        list = detectSubscriptions(transactions);
+      const found = stored.length === 0 ? detectSubscriptions(transactions) : stored;
+      // A due date that has passed moves to the next one, so reminders keep coming.
+      const list = rollDueDatesForward(found, localDay(new Date()));
+      if (stored.length === 0 || list.some((sub, i) => sub !== found[i])) {
         await setSubscriptions(list);
       }
       setSubs(list);
@@ -144,7 +153,10 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
 
   // Keep what the user added or edited; only add new finds and newer payments.
   const refresh = async () => {
-    const merged = mergeDetectedSubscriptions(subs, detectSubscriptions(transactions));
+    const merged = rollDueDatesForward(
+      mergeDetectedSubscriptions(subs, detectSubscriptions(transactions)),
+      localDay(new Date())
+    );
     setSubs(merged);
     await setSubscriptions(merged);
     syncSubscriptionReminders(merged).catch(() => undefined);
@@ -307,7 +319,7 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
                   <div className="text-right">
                     <p className="text-gray-300 text-sm">Next due</p>
                     <p className="text-white font-medium">
-                      {new Date(sub.nextDueDate).toLocaleDateString()}
+                      {showDay(sub.nextDueDate)}
                     </p>
                   </div>
                   <div className="flex gap-2 ml-2">

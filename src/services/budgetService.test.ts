@@ -31,18 +31,47 @@ describe('BudgetService.getEffectiveBudget', () => {
 });
 
 describe('BudgetService.calculateSpent', () => {
-  const start = new Date('2026-08-01T00:00:00.000Z');
-  const end = new Date('2026-08-31T23:59:59.999Z');
+  // Local dates, so the tests hold in whatever time zone they run in.
+  const start = new Date(2026, 7, 1);
+  const end = new Date(2026, 7, 31);
+  const at = (day: number, hour: number, minute = 0, month = 7) =>
+    new Date(2026, month, day, hour, minute).toISOString();
 
   it('sums debit transactions in the category and window', () => {
     const txs = [
-      debit('a', 100, '2026-08-10T12:00:00.000Z'),
-      debit('b', 250, '2026-08-20T12:00:00.000Z'),
-      debit('c', 50, '2026-07-31T12:00:00.000Z'),
-      { ...debit('d', 80, '2026-08-15T12:00:00.000Z'), type: 'credit' as const },
-      debit('e', 40, '2026-08-12T12:00:00.000Z', 'Transport'),
+      debit('a', 100, at(10, 12)),
+      debit('b', 250, at(20, 12)),
+      debit('c', 50, at(31, 12, 0, 6)),
+      { ...debit('d', 80, at(15, 12)), type: 'credit' as const },
+      debit('e', 40, at(12, 12), 'Transport'),
     ];
     expect(BudgetService.calculateSpent(food, txs, start, end)).toBe(350);
+  });
+
+  it('counts a payment made just after midnight on the 1st in that month', () => {
+    const txs = [debit('a', 120, at(1, 0, 30)), debit('b', 70, at(31, 23, 45, 6))];
+    expect(BudgetService.calculateSpent(food, txs, start, end)).toBe(120);
+  });
+
+  it('counts the whole last day, though the callers pass its midnight', () => {
+    // App and BudgetAnalysisCard build periodEnd as new Date(year, month, 0).
+    const txs = [debit('a', 60, at(31, 18)), debit('b', 90, at(1, 0, 15, 8))];
+    expect(BudgetService.calculateSpent(food, txs, start, end)).toBe(60);
+  });
+
+  it('keeps a date stored without a time on its written day', () => {
+    const txs = [
+      debit('a', 30, '2026-08-01T00:00:00.000Z'),
+      debit('b', 45, '2026-08-31'),
+      debit('c', 99, '2026-09-01T00:00:00.000Z'),
+      debit('d', 11, '2026-07-31'),
+    ];
+    expect(BudgetService.calculateSpent(food, txs, start, end)).toBe(75);
+  });
+
+  it('skips transactions with an invalid date', () => {
+    const txs = [debit('a', 25, 'not a date'), debit('b', 10, at(5, 9))];
+    expect(BudgetService.calculateSpent(food, txs, start, end)).toBe(10);
   });
 });
 

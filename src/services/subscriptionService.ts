@@ -1,4 +1,5 @@
 import { Transaction } from '../types';
+import { localDay } from '../utils/localDate';
 
 export interface Subscription {
     id: string; // generated id
@@ -31,7 +32,20 @@ const PRICE_CHANGE_TOLERANCE = 0.35;
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 
-const toDay = (iso: string): string => new Date(iso).toISOString().split('T')[0];
+/** The payment's day on the phone's own calendar, not the UTC one. */
+const toDay = (iso: string): string => localDay(iso);
+
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})/;
+
+/** Calendar arithmetic on a YYYY-MM-DD day, with no time zone involved. */
+const shiftDay = (day: string, months: number, days: number): string => {
+    const match = DAY_RE.exec(day);
+    if (!match) return day;
+    const [y, m, d] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
+    const lastDayOfTarget = new Date(Date.UTC(y, m + months + 1, 0)).getUTCDate();
+    const target = Date.UTC(y, m + months, Math.min(d, lastDayOfTarget) + days);
+    return new Date(target).toISOString().slice(0, 10);
+};
 
 const slug = (text: string): string =>
     text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'merchant';
@@ -83,23 +97,12 @@ const MONTHS_PER_CYCLE: Partial<Record<Cadence['name'], number>> = {
 
 /**
  * Month-based plans renew on the same day of the month (the 5th stays the 5th), clamped to
- * the month's last day; weekly plans add the average gap in days.
+ * the month's last day; weekly plans add the average gap in days. Works on the local
+ * calendar day of the last payment, so a payment just after midnight keeps its own day.
  */
-const nextChargeDate = (last: Date, cadence: Cadence, avgGapDays: number): Date => {
+const nextChargeDay = (lastDay: string, cadence: Cadence, avgGapDays: number): string => {
     const months = MONTHS_PER_CYCLE[cadence.name];
-    if (!months) return new Date(last.getTime() + avgGapDays * DAY_MS);
-    const year = last.getUTCFullYear();
-    const month = last.getUTCMonth() + months;
-    const lastDayOfTarget = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    return new Date(
-        Date.UTC(
-            year,
-            month,
-            Math.min(last.getUTCDate(), lastDayOfTarget),
-            last.getUTCHours(),
-            last.getUTCMinutes()
-        )
-    );
+    return months ? shiftDay(lastDay, months, 0) : shiftDay(lastDay, 0, avgGapDays);
 };
 
 const amountsClose = (txs: Transaction[], tolerance: number): boolean => {
@@ -173,15 +176,15 @@ export const detectSubscriptions = (
 
             const gaps = gapsInDays(series);
             const avgGap = Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
-            const nextDue = nextChargeDate(new Date(last.date), cadence, avgGap);
+            const lastDay = toDay(last.date);
 
             seenCadences.add(cadence.name);
             subs.push({
                 id: uniqueId(`sub-${slug(merchantKey)}-${cadence.name}`),
                 merchant: last.merchant,
                 amount: last.amount,
-                lastPaymentDate: toDay(last.date),
-                nextDueDate: nextDue.toISOString().split('T')[0],
+                lastPaymentDate: lastDay,
+                nextDueDate: nextChargeDay(lastDay, cadence, avgGap),
                 frequencyDays: avgGap,
             });
         }
@@ -189,6 +192,45 @@ export const detectSubscriptions = (
 
     return subs.sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
 };
+
+/**
+ * The first due date on or after `today` (YYYY-MM-DD) for a subscription whose stored due
+ * date may already have passed. Month-based plans (about 30, 91, 182 or 365 days) keep
+ * their day of the month; any other plan adds its frequency in days. A due date that is
+ * today or later, unreadable, or on a plan with no frequency is returned unchanged.
+ */
+export const upcomingDueDate = (
+    sub: Pick<Subscription, 'nextDueDate' | 'frequencyDays'>,
+    today: string
+): string => {
+    const due = DAY_RE.exec(sub.nextDueDate);
+    const now = DAY_RE.exec(today);
+    if (!due || !now || due[0] >= now[0]) return sub.nextDueDate;
+    const cadence = cadenceFor(sub.frequencyDays);
+    const months = cadence ? MONTHS_PER_CYCLE[cadence.name] : undefined;
+    if (months) {
+        const monthsBehind =
+            (Number(now[1]) - Number(due[1])) * 12 + (Number(now[2]) - Number(due[2]));
+        let cycles = Math.max(1, Math.floor(monthsBehind / months));
+        while (shiftDay(due[0], cycles * months, 0) < now[0]) cycles++;
+        return shiftDay(due[0], cycles * months, 0);
+    }
+    const step = Math.round(sub.frequencyDays);
+    if (!Number.isFinite(step) || step <= 0) return sub.nextDueDate;
+    const daysBehind =
+        (Date.parse(`${now[0]}T00:00:00Z`) - Date.parse(`${due[0]}T00:00:00Z`)) / DAY_MS;
+    return shiftDay(due[0], 0, Math.ceil(daysBehind / step) * step);
+};
+
+/**
+ * Move every passed due date to its next one, so the list and its reminders stay current
+ * when nobody presses Refresh. Subscriptions that need no change are returned as they are.
+ */
+export const rollDueDatesForward = (subs: Subscription[], today: string): Subscription[] =>
+    subs.map(sub => {
+        const nextDueDate = upcomingDueDate(sub, today);
+        return nextDueDate === sub.nextDueDate ? sub : { ...sub, nextDueDate };
+    });
 
 const sameSubscription = (a: Subscription, b: Subscription): boolean =>
     a.merchant.trim().toLowerCase() === b.merchant.trim().toLowerCase() &&

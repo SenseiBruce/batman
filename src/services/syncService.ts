@@ -4,6 +4,8 @@ import { db, auth } from '../config/firebase';
 import { SecureStorageService } from './secureStorageService';
 import { CloudAuthService } from './cloudAuthService';
 import { log } from '../utils/logger';
+import { BACKUP_DOCUMENT_KEYS } from '../utils/localBackupExport';
+import { readBackupValue, writeBackupValue } from '../utils/backupStorage';
 
 const CHUNK_SIZE = 200; // Number of transactions per chunk
 
@@ -61,9 +63,9 @@ export const SyncService = {
                 }
 
                 // Handle other data (small enough to fit in single documents)
-                const otherKeys = ['categories', 'goals', 'wishlist', 'hourly_wage', 'default_cooldown', 'subscriptions'];
-                for (const key of otherKeys) {
-                    const data = await SecureStorageService.get(key);
+                // Same keys as the local backup file, accounts and split bills included.
+                for (const key of BACKUP_DOCUMENT_KEYS) {
+                    const data = await readBackupValue(key);
                     if (data !== null) {
                         await setDoc(doc(db, "users", uid, "data", key), {
                             value: data,
@@ -117,15 +119,14 @@ export const SyncService = {
                 }
 
                 // Restore other data
-                // Same list as backupToCloud, so subscriptions come back too.
-                const otherKeys = ['categories', 'goals', 'wishlist', 'hourly_wage', 'default_cooldown', 'subscriptions'];
-                for (const key of otherKeys) {
+                // Same list as backupToCloud, so everything backed up comes back.
+                for (const key of BACKUP_DOCUMENT_KEYS) {
                     const docRef = doc(db, "users", uid, "data", key);
                     const docSnap = await getDoc(docRef);
 
                     if (docSnap.exists()) {
                         const data = docSnap.data();
-                        await SecureStorageService.set(key, data.value);
+                        await writeBackupValue(key, data.value);
                     }
                 }
 

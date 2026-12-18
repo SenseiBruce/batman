@@ -1,4 +1,4 @@
-import { SecureStorageService } from '../services/secureStorageService';
+import { writeBackupValue } from './backupStorage';
 import { LOCAL_BACKUP_KEYS } from './localBackupExport';
 
 type BackupKey = (typeof LOCAL_BACKUP_KEYS)[number];
@@ -9,6 +9,9 @@ const ARRAY_KEYS: readonly BackupKey[] = [
   'goals',
   'wishlist',
   'subscriptions',
+  'accounts',
+  'splitExpenses',
+  'friends',
 ];
 const SCALAR_KEYS: readonly BackupKey[] = ['hourly_wage', 'default_cooldown'];
 
@@ -32,6 +35,9 @@ const REQUIRED_TEXT_FIELDS: Partial<Record<BackupKey, readonly string[]>> = {
   goals: ['id', 'name'],
   wishlist: ['id', 'name'],
   subscriptions: ['id', 'merchant'],
+  accounts: ['id', 'name'],
+  splitExpenses: ['id'],
+  friends: ['id', 'name'],
 };
 
 const LIST_LABELS: Partial<Record<BackupKey, string>> = {
@@ -39,6 +45,9 @@ const LIST_LABELS: Partial<Record<BackupKey, string>> = {
   goals: 'Goal',
   wishlist: 'Wishlist item',
   subscriptions: 'Subscription',
+  accounts: 'Account',
+  splitExpenses: 'Split',
+  friends: 'Friend',
 };
 
 const looksLikeTransaction = (value: unknown): boolean =>
@@ -124,9 +133,7 @@ export function parseLocalBackup(text: string): ParseResult {
 /** Write a checked backup into storage. Returns the keys that were written. */
 export async function applyLocalBackup(
   backup: ParsedLocalBackup,
-  set: (key: string, value: unknown) => Promise<void> = SecureStorageService.set.bind(
-    SecureStorageService
-  )
+  set: (key: string, value: unknown) => Promise<void> = writeBackupValue
 ): Promise<BackupKey[]> {
   const written: BackupKey[] = [];
   for (const key of LOCAL_BACKUP_KEYS) {
