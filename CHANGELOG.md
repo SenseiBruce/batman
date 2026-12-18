@@ -4,6 +4,9 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Add Transaction can record income as well as expenses, and takes a date, so cash spent yesterday lands on the right day (future dates are refused). A zero, negative or unreadable amount now shows a message instead of saving or silently doing nothing.
+- Pasting a bank SMS into Add Transaction uses the same reader as SMS sync, so lakh amounts, payee names and the date written in the message come through. A message it cannot read shows a message on the screen instead of a pop-up. A pasted SMS that is already in your transactions is not added twice.
+- The Transactions month view keeps a transaction dated without a time (from SMS or an earlier day picked in Add Transaction) in its own month in time zones west of UTC; before, one dated the 1st showed under the previous month.
 - Data saved on the phone no longer reverts to an older copy. If the phone's secure store failed to save once (for example while no screen lock was set), the app kept the new data in a backup spot but later read the older copy from the secure store, so recent transactions, goals or settings could seem to disappear. The newest copy is now always read and moved back into the secure store.
 - The encryption helper reports a wrong PIN or damaged data with a clear message, refuses an empty PIN, and no longer makes two different salts when it is set up twice at once. Encryption and secure storage now have unit tests.
 - Payments made late at night now count on the day and month they happened. Before, the app used UTC dates, so in India anything between midnight and 5:30 AM showed under the day before, and on the 1st under the previous month. This covers the Dashboard, Insights, Transactions (list, calendar and date filters), Custom Reports, predictions, daily insights and the monthly budget rollover. Month arrows and month names are also right in time zones west of UTC.
