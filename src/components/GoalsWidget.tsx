@@ -4,6 +4,7 @@ import { AnimatedNumber, AnimatedProgressBar } from './AnimatedNumber';
 import { HapticService } from '../services/hapticService';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { formatGoalsSummary } from '../utils/goalsSummary';
+import { applySavings, goalProgress, parseGoalTarget } from '../utils/goalSavings';
 
 interface GoalsWidgetProps {
   goals: Goal[];
@@ -16,21 +17,32 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
   goals,
   onAddGoal,
   onUpdateGoal,
-  onDeleteGoal: _onDeleteGoal,
+  onDeleteGoal,
 }) => {
   const { currencySymbol, formatAmount } = useCurrency();
   const [isAdding, setIsAdding] = useState(false);
   const [newGoalName, setNewGoalName] = useState('');
   const [newGoalTarget, setNewGoalTarget] = useState('');
   const [copied, setCopied] = useState(false);
+  const [addError, setAddError] = useState('');
 
   const handleAdd = () => {
-    if (!newGoalName || !newGoalTarget) return;
+    const name = newGoalName.trim();
+    const target = parseGoalTarget(newGoalTarget);
+    if (!name) {
+      setAddError('Give the goal a name.');
+      return;
+    }
+    if (target === null) {
+      setAddError('Enter a target amount above 0.');
+      return;
+    }
+    setAddError('');
 
     const goal: Goal = {
       id: `goal-${Date.now()}`,
-      name: newGoalName,
-      targetAmount: parseFloat(newGoalTarget),
+      name,
+      targetAmount: target,
       savedAmount: 0,
       icon: '🎯',
       color: 'bg-blue-500',
@@ -45,20 +57,28 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
   };
 
   const handleAddSavings = (goal: Goal) => {
-    const amount = prompt(`Add savings to ${goal.name}:`);
-    if (amount) {
-      const val = parseFloat(amount);
-      if (!isNaN(val)) {
-        const updated = { ...goal, savedAmount: goal.savedAmount + val };
-        if (updated.savedAmount >= updated.targetAmount && !goal.isCompleted) {
-          updated.isCompleted = true;
-          HapticService.success();
-          alert(`🎉 Goal '${goal.name}' Completed!`);
-        }
-        onUpdateGoal(updated);
-        HapticService.medium();
-      }
+    const text = prompt(`Add savings to ${goal.name} (use a minus sign to take money out):`);
+    if (text === null || text.trim() === '') return;
+    const result = applySavings(goal, text);
+    if (!result) {
+      alert('Enter an amount, like 500, or -500 to take money out.');
+      return;
     }
+    onUpdateGoal(result.goal);
+    if (result.justCompleted) {
+      HapticService.success();
+      alert(`🎉 Goal '${goal.name}' Completed!`);
+    } else {
+      HapticService.medium();
+    }
+  };
+
+  const handleDelete = (goal: Goal) => {
+    if (!window.confirm(`Delete the goal "${goal.name}"? This only removes it from Jarvis.`)) {
+      return;
+    }
+    onDeleteGoal(goal.id);
+    HapticService.medium();
   };
 
   return (
@@ -86,6 +106,7 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
           <button
             onClick={() => {
               setIsAdding(!isAdding);
+              setAddError('');
               HapticService.light();
             }}
             className="text-blue-400 text-sm font-medium"
@@ -111,6 +132,11 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
             value={newGoalTarget}
             onChange={(e) => setNewGoalTarget(e.target.value)}
           />
+          {addError && (
+            <p role="alert" className="text-red-400 text-sm mb-3">
+              {addError}
+            </p>
+          )}
           <button
             onClick={handleAdd}
             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-colors"
@@ -148,24 +174,31 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
                     </p>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="text-right flex items-start gap-2">
                   <p className="text-sm font-bold text-white">
-                    <AnimatedNumber
-                      value={(goal.savedAmount / goal.targetAmount) * 100}
-                      decimals={0}
-                      suffix="%"
-                    />
+                    <AnimatedNumber value={goalProgress(goal)} decimals={0} suffix="%" />
                   </p>
+                  <button
+                    type="button"
+                    aria-label={`Delete goal ${goal.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(goal);
+                    }}
+                    className="text-gray-500 hover:text-red-400 text-sm leading-none px-1"
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
 
               <AnimatedProgressBar
-                percentage={(goal.savedAmount / goal.targetAmount) * 100}
+                percentage={goalProgress(goal)}
                 color={goal.isCompleted ? 'bg-green-500' : 'bg-blue-500'}
               />
 
               {goal.isCompleted && (
-                <div className="absolute top-0 right-0 p-1 bg-green-500/20 rounded-bl-xl border-b border-l border-green-500/30">
+                <div className="absolute bottom-0 right-0 p-1 bg-green-500/20 rounded-tl-xl border-t border-l border-green-500/30">
                   <span className="text-[10px] font-bold text-green-400 px-1">COMPLETED</span>
                 </div>
               )}
