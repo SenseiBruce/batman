@@ -4,6 +4,8 @@ import { fetchAllSmsTransactions, checkSmsPermissionsOnly } from '../services/sm
 import { parseStatement } from '../services/statementService';
 import SearchFilter, { FilterState } from '../components/SearchFilter';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { EditTransactionModal } from '../components/EditTransactionModal';
+import { isNotCounted, isSpending } from '../utils/spending';
 import { Toast } from '../components/Toast';
 import { NoTransactionsEmpty, NoSearchResultsEmpty } from '../components/EmptyState';
 import { SwipeableItem } from '../components/SwipeableItem';
@@ -45,6 +47,8 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
 
   // Category editing state
   const [editingTransaction, setEditingTransaction] = useState<string | null>(null);
+  // Full edit (amount, merchant, type, date, category)
+  const [txBeingEdited, setTxBeingEdited] = useState<Transaction | null>(null);
   const [showSmsDisclosure, setShowSmsDisclosure] = useState(false);
 
   useEffect(() => {
@@ -207,6 +211,22 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       setToastVisible(true);
       HapticService.success();
     }
+  };
+
+  const openEditor = (tx: Transaction) => {
+    if (!onUpdate) return;
+    setTxBeingEdited(tx);
+    HapticService.light();
+  };
+
+  const handleEditSave = (updated: Transaction) => {
+    if (!onUpdate) return;
+    onUpdate(updated);
+    setDeletedTransaction(null);
+    setToastMessage('Transaction updated');
+    setToastType('success');
+    setToastVisible(true);
+    HapticService.success();
   };
 
   const filteredTransactions = useMemo(() => {
@@ -472,6 +492,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
                       <SwipeableItem
                         key={tx.id}
                         onDelete={() => handleDeleteClick(tx.id)}
+                        onEdit={onUpdate ? () => openEditor(tx) : undefined}
                         threshold={80}
                       >
                         <div className="bg-gray-800 p-4 rounded-xl border border-gray-700 shadow-sm">
@@ -481,7 +502,18 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
                                 {categories.find(c => c.name === tx.category)?.icon || '💰'}
                               </div>
                               <div>
-                                <h4 className="font-semibold text-white">{tx.merchant}</h4>
+                                {onUpdate ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditor(tx)}
+                                    aria-label={`Edit ${tx.merchant}`}
+                                    className="font-semibold text-white text-left hover:text-blue-300 transition-colors"
+                                  >
+                                    {tx.merchant}
+                                  </button>
+                                ) : (
+                                  <h4 className="font-semibold text-white">{tx.merchant}</h4>
+                                )}
                                 {editingTransaction === tx.id ? (
                                   <select
                                     value={tx.category}
@@ -513,13 +545,16 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
                               </div>
                             </div>
                             <div className="text-right">
-                              <p className={`font-bold ${tx.type === 'credit' ? 'text-green-400' : 'text-white'}`}>
+                              <p className={`font-bold ${isNotCounted(tx) ? 'text-gray-500' : tx.type === 'credit' ? 'text-green-400' : 'text-white'}`}>
                                 {tx.type === 'credit' ? '+' : '-'}{formatAmount(tx.amount)}
                               </p>
+                              {isNotCounted(tx) && (
+                                <p className="text-xs text-gray-500">Not counted</p>
+                              )}
                               <p className="text-xs text-gray-500">
                                 {new Date(tx.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                               </p>
-                              {hourlyWage > 0 && tx.type === 'debit' && (
+                              {hourlyWage > 0 && isSpending(tx) && (
                                 <TimeCostDisplay amount={tx.amount} hourlyWage={hourlyWage} className="mt-1 justify-end" />
                               )}
                             </div>
@@ -534,6 +569,13 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
           )}
         </PullToRefresh>
       </div>
+
+      <EditTransactionModal
+        transaction={txBeingEdited}
+        categories={categories}
+        onClose={() => setTxBeingEdited(null)}
+        onSave={handleEditSave}
+      />
 
       <ConfirmDialog
         isOpen={deleteConfirmOpen}

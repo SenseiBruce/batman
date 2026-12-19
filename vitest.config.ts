@@ -24,6 +24,8 @@ export default defineConfig({
         'src/utils/budgetAnalysisSummary.ts',
         'src/utils/localBackupExport.ts',
         'src/utils/manualTransaction.ts',
+        'src/utils/transactionEdit.ts',
+        'src/utils/spending.ts',
         'src/utils/subscriptionSummary.ts',
         'src/utils/goalsSummary.ts',
         'src/utils/topMerchantsSummary.ts',

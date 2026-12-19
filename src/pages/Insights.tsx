@@ -28,6 +28,7 @@ import {
   persistInsightsChartType,
 } from '../utils/insightsChartType';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
+import { isSpending } from '../utils/spending';
 
 interface InsightsProps {
   transactions: Transaction[];
@@ -71,7 +72,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
 
   // Quick Stats Calculations
   const totalExpenses = monthlyTransactions
-    .filter(t => t.type === 'debit')
+    .filter(t => isSpending(t))
     .reduce((acc, t) => acc + t.amount, 0);
 
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -87,7 +88,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
 
   // Previous month stats for comparison
   const prevTotalExpenses = prevMonthTransactions
-    .filter(t => t.type === 'debit')
+    .filter(t => isSpending(t))
     .reduce((acc, t) => acc + t.amount, 0);
 
   const expenseChange = prevTotalExpenses > 0
@@ -115,7 +116,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
     .filter(c => c.alertsEnabled !== false)
     .map(c => {
       const spent = transactions
-        .filter(t => t.category === c.name && t.type === 'debit' && localMonth(t.date) === selectedMonth)
+        .filter(t => t.category === c.name && isSpending(t) && localMonth(t.date) === selectedMonth)
         .reduce((acc, t) => acc + t.amount, 0);
       const percentage = (spent / c.budget) * 100;
       return { ...c, spent, percentage };
@@ -126,7 +127,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   // Prepare Pie Data
   const categoryData = categories.map(cat => {
     const amount = transactions
-      .filter(t => t.category === cat.name && t.type === 'debit' && localMonth(t.date) === selectedMonth)
+      .filter(t => t.category === cat.name && isSpending(t) && localMonth(t.date) === selectedMonth)
       .reduce((acc, t) => acc + t.amount, 0);
     return { name: cat.name, value: amount, color: cat.color };
   }).filter(d => d.value > 0);
@@ -141,7 +142,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
   const trendData = last7Days.map(date => {
     const dateStr = localDay(date);
     const dayTotal = transactions
-      .filter(t => localDay(t.date) === dateStr && t.type === 'debit')
+      .filter(t => localDay(t.date) === dateStr && isSpending(t))
       .reduce((acc, t) => acc + t.amount, 0);
     return {
       day: date.toLocaleDateString('en-US', { weekday: 'short' }),

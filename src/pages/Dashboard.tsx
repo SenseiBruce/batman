@@ -29,6 +29,7 @@ import {
   decideBudgetAlerts,
   recordSentAlerts,
 } from '../utils/budgetAlerts';
+import { isSpending } from '../utils/spending';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -97,7 +98,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
   const monthlyTransactions = transactions.filter((t) => {
     const tMonth = localMonth(t.date);
-    return tMonth === selectedMonth && t.type === 'debit';
+    return tMonth === selectedMonth && isSpending(t);
   });
 
   const getSpent = (catName: string) =>

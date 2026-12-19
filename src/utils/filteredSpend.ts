@@ -1,4 +1,5 @@
 import { Transaction } from '../types';
+import { isIncome, isSpending } from './spending';
 
 export function summarizeFilteredSpend(transactions: Transaction[]): {
   debit: number;
@@ -8,9 +9,9 @@ export function summarizeFilteredSpend(transactions: Transaction[]): {
   let debit = 0;
   let credit = 0;
   for (const tx of transactions) {
-    if (tx.type === 'debit') {
+    if (isSpending(tx)) {
       debit += tx.amount;
-    } else if (tx.type === 'credit') {
+    } else if (isIncome(tx)) {
       credit += tx.amount;
     }
   }

@@ -1,5 +1,6 @@
 import { Transaction, Category } from '../types';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
+import { isSpending } from '../utils/spending';
 
 export interface DailyInsight {
     type: 'success' | 'warning' | 'info' | 'tip';
@@ -17,7 +18,7 @@ export const generateDailyInsight = (
     // Filter transactions for current month
     const monthTransactions = transactions.filter(t => {
         const txMonth = localMonth(t.date);
-        return txMonth === currentMonth && t.type === 'debit';
+        return txMonth === currentMonth && isSpending(t);
     });
 
     // Filter transactions for previous month
@@ -25,7 +26,7 @@ export const generateDailyInsight = (
 
     const prevMonthTransactions = transactions.filter(t => {
         const txMonth = localMonth(t.date);
-        return txMonth === prevMonth && t.type === 'debit';
+        return txMonth === prevMonth && isSpending(t);
     });
 
     // Calculate totals

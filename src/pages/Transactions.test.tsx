@@ -195,4 +195,117 @@ describe('Transactions page', () => {
       );
     });
   });
+  it('edits a transaction from the list', async () => {
+    const onUpdate = vi.fn();
+    render(
+      <Transactions
+        transactions={[sampleTx]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+        onUpdate={onUpdate}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+    expect(screen.getByRole('dialog', { name: 'Edit transaction' })).toBeTruthy();
+    expect((screen.getByLabelText('Amount') as HTMLInputElement).value).toBe('250');
+
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '275' } });
+    fireEvent.change(screen.getByLabelText('Merchant / Description'), {
+      target: { value: 'Swiggy Instamart' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      ...sampleTx,
+      amount: 275,
+      merchant: 'Swiggy Instamart',
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText('Transaction updated')).toBeTruthy();
+  });
+
+  it('shows the problem and keeps the editor open for a bad amount', () => {
+    const onUpdate = vi.fn();
+    render(
+      <Transactions
+        transactions={[sampleTx]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+        onUpdate={onUpdate}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('alert').textContent).toBe('Enter an amount above zero.');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('closes the editor without saving when nothing changed', () => {
+    const onUpdate = vi.fn();
+    render(
+      <Transactions
+        transactions={[sampleTx]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+        onUpdate={onUpdate}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers no editor when transactions cannot be updated', () => {
+    render(
+      <Transactions
+        transactions={[sampleTx]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Edit Swiggy' })).toBeNull();
+    expect(screen.getByText('Swiggy')).toBeTruthy();
+  });
+  it('marks a transaction as not spending and shows it as not counted', () => {
+    const onUpdate = vi.fn();
+    const { rerender } = render(
+      <Transactions
+        transactions={[sampleTx]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+        onUpdate={onUpdate}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Not spending or income/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const saved = onUpdate.mock.calls[0][0] as Transaction;
+    expect(saved).toEqual({ ...sampleTx, isTransfer: true });
+
+    rerender(
+      <Transactions
+        transactions={[saved]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+        onUpdate={onUpdate}
+      />
+    );
+    expect(screen.getByText('Not counted')).toBeTruthy();
+  });
 });
