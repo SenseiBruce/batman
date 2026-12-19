@@ -26,6 +26,7 @@ export default defineConfig({
         'src/utils/manualTransaction.ts',
         'src/utils/transactionEdit.ts',
         'src/utils/spending.ts',
+        'src/utils/sameMerchant.ts',
         'src/utils/subscriptionSummary.ts',
         'src/utils/goalsSummary.ts',
         'src/utils/topMerchantsSummary.ts',

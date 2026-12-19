@@ -11,6 +11,8 @@ import { NoTransactionsEmpty, NoSearchResultsEmpty } from '../components/EmptySt
 import { SwipeableItem } from '../components/SwipeableItem';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { HapticService } from '../services/hapticService';
+import { MerchantLearningService } from '../services/merchantLearningService';
+import { otherFromSameMerchant, sameMerchantPrompt } from '../utils/sameMerchant';
 import { CalendarView } from '../components/CalendarView';
 import { exportToCSV } from '../utils/export';
 import { BulkAddResult, coalesceBulkAddResult } from '../utils/transactionDedup';
@@ -33,9 +35,11 @@ interface TransactionsProps {
   onAdd: (t: Transaction) => void;
   onBulkAdd: (txs: Transaction[]) => BulkAddResult | void;
   onUpdate?: (tx: Transaction) => void;
+  /** Save several changed transactions at once. */
+  onBulkUpdate?: (txs: Transaction[]) => void;
 }
 
-const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, onDelete, onAdd, onBulkAdd, onUpdate }) => {
+const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, onDelete, onAdd, onBulkAdd, onUpdate, onBulkUpdate }) => {
   const { formatAmount } = useCurrency();
   const [isSyncing, setIsSyncing] = useState(false);
   const [, setSyncStatus] = useState('');
@@ -50,6 +54,12 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
   // Full edit (amount, merchant, type, date, category)
   const [txBeingEdited, setTxBeingEdited] = useState<Transaction | null>(null);
   const [showSmsDisclosure, setShowSmsDisclosure] = useState(false);
+  // After a category change: the same merchant's other transactions, offered for the same move
+  const [sameMerchantOffer, setSameMerchantOffer] = useState<{
+    merchant: string;
+    category: string;
+    transactions: Transaction[];
+  } | null>(null);
 
   useEffect(() => {
     persistTxSelectedMonth(selectedMonth);
@@ -206,6 +216,13 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       const updatedTransaction = { ...transaction, category: newCategory };
       onUpdate(updatedTransaction);
       setEditingTransaction(null);
+      // New SMS from this merchant get the same category.
+      void MerchantLearningService.learnMapping(transaction.merchant, newCategory).catch(() => undefined);
+      const others = otherFromSameMerchant(transactions, transaction, newCategory);
+      if (others.length > 0) {
+        setSameMerchantOffer({ merchant: transaction.merchant, category: newCategory, transactions: others });
+      }
+      setDeletedTransaction(null);
       setToastMessage('Category updated');
       setToastType('success');
       setToastVisible(true);
@@ -224,6 +241,22 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
     onUpdate(updated);
     setDeletedTransaction(null);
     setToastMessage('Transaction updated');
+    setToastType('success');
+    setToastVisible(true);
+    HapticService.success();
+  };
+
+  const applySameMerchantOffer = () => {
+    if (!sameMerchantOffer) return;
+    const moved = sameMerchantOffer.transactions.map(t => ({ ...t, category: sameMerchantOffer.category }));
+    if (onBulkUpdate) {
+      onBulkUpdate(moved);
+    } else if (onUpdate) {
+      moved.forEach(t => onUpdate(t));
+    }
+    setSameMerchantOffer(null);
+    setDeletedTransaction(null);
+    setToastMessage(`Moved ${moved.length} more to ${sameMerchantOffer.category}`);
     setToastType('success');
     setToastVisible(true);
     HapticService.success();
@@ -583,6 +616,24 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
         message="Are you sure you want to delete this transaction? This action cannot be undone."
         onConfirm={confirmDelete}
         onCancel={() => setDeleteConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={sameMerchantOffer !== null}
+        title="Same merchant"
+        message={
+          sameMerchantOffer
+            ? sameMerchantPrompt(
+                sameMerchantOffer.merchant,
+                sameMerchantOffer.transactions.length,
+                sameMerchantOffer.category
+              )
+            : ''
+        }
+        confirmText="Move them"
+        cancelText="Just this one"
+        onConfirm={applySameMerchantOffer}
+        onCancel={() => setSameMerchantOffer(null)}
       />
 
       {/* Prominent Disclosure for SMS Permissions */}
