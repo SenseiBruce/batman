@@ -5,6 +5,7 @@ import { parseStatement } from '../services/statementService';
 import SearchFilter, { FilterState } from '../components/SearchFilter';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EditTransactionModal } from '../components/EditTransactionModal';
+import { isNotCounted, isSpending } from '../utils/spending';
 import { Toast } from '../components/Toast';
 import { NoTransactionsEmpty, NoSearchResultsEmpty } from '../components/EmptyState';
 import { SwipeableItem } from '../components/SwipeableItem';
@@ -544,13 +545,16 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
                               </div>
                             </div>
                             <div className="text-right">
-                              <p className={`font-bold ${tx.type === 'credit' ? 'text-green-400' : 'text-white'}`}>
+                              <p className={`font-bold ${isNotCounted(tx) ? 'text-gray-500' : tx.type === 'credit' ? 'text-green-400' : 'text-white'}`}>
                                 {tx.type === 'credit' ? '+' : '-'}{formatAmount(tx.amount)}
                               </p>
+                              {isNotCounted(tx) && (
+                                <p className="text-xs text-gray-500">Not counted</p>
+                              )}
                               <p className="text-xs text-gray-500">
                                 {new Date(tx.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                               </p>
-                              {hourlyWage > 0 && tx.type === 'debit' && (
+                              {hourlyWage > 0 && isSpending(tx) && (
                                 <TimeCostDisplay amount={tx.amount} hourlyWage={hourlyWage} className="mt-1 justify-end" />
                               )}
                             </div>

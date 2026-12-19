@@ -1,5 +1,6 @@
 import { Category, Transaction, BudgetConfig } from '../types';
 import { localDay } from '../utils/localDate';
+import { isSpending } from '../utils/spending';
 
 /**
  * Service for handling advanced budgeting logic
@@ -36,7 +37,7 @@ export class BudgetService {
 
         return transactions
             .filter(t => {
-                if (t.category !== category.name || t.type !== 'debit') return false;
+                if (t.category !== category.name || !isSpending(t)) return false;
                 const day = localDay(t.date);
                 return day !== '' && day >= firstDay && day <= lastDay;
             })

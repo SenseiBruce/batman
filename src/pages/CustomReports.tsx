@@ -18,6 +18,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import html2canvas from 'html2canvas';
 import { HapticService } from '../services/hapticService';
 import { localDay, localMonth } from '../utils/localDate';
+import { isSpending } from '../utils/spending';
 
 interface CustomReportsProps {
     transactions: Transaction[];
@@ -58,7 +59,7 @@ const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories,
         const txDate = localDay(t.date);
         const dateInRange = txDate >= startDate && txDate <= endDate;
         const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(t.category);
-        return dateInRange && categoryMatch && t.type === 'debit';
+        return dateInRange && categoryMatch && isSpending(t);
     });
 
     const toggleCategory = (categoryName: string) => {

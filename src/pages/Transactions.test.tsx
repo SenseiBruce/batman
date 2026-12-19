@@ -278,4 +278,34 @@ describe('Transactions page', () => {
     expect(screen.queryByRole('button', { name: 'Edit Swiggy' })).toBeNull();
     expect(screen.getByText('Swiggy')).toBeTruthy();
   });
+  it('marks a transaction as not spending and shows it as not counted', () => {
+    const onUpdate = vi.fn();
+    const { rerender } = render(
+      <Transactions
+        transactions={[sampleTx]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+        onUpdate={onUpdate}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Swiggy' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Not spending or income/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const saved = onUpdate.mock.calls[0][0] as Transaction;
+    expect(saved).toEqual({ ...sampleTx, isTransfer: true });
+
+    rerender(
+      <Transactions
+        transactions={[saved]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+        onUpdate={onUpdate}
+      />
+    );
+    expect(screen.getByText('Not counted')).toBeTruthy();
+  });
 });
