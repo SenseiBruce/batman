@@ -37,6 +37,11 @@ describe('BudgetService.calculateSpent', () => {
   const at = (day: number, hour: number, minute = 0, month = 7) =>
     new Date(2026, month, day, hour, minute).toISOString();
 
+  it('leaves out transactions marked as not spending', () => {
+    const txs = [debit('a', 300, at(5, 12)), { ...debit('card-bill', 9000, at(6, 12)), isTransfer: true }];
+    expect(BudgetService.calculateSpent(food, txs, start, end)).toBe(300);
+  });
+
   it('sums debit transactions in the category and window', () => {
     const txs = [
       debit('a', 100, at(10, 12)),

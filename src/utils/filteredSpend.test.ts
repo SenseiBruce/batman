@@ -27,6 +27,16 @@ describe('summarizeFilteredSpend', () => {
     expect(summarizeFilteredSpend([])).toEqual({ debit: 0, credit: 0, count: 0 });
   });
 
+  it('leaves rows marked as not spending or income out of the sums, not the count', () => {
+    expect(
+      summarizeFilteredSpend([
+        debit,
+        { ...debit, id: '3', isTransfer: true },
+        { ...credit, id: '4', isTransfer: true },
+      ])
+    ).toEqual({ debit: 250, credit: 0, count: 3 });
+  });
+
   it('sums mixed debit and credit rows', () => {
     expect(summarizeFilteredSpend([debit, credit])).toEqual({
       debit: 250,

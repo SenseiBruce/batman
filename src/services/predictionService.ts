@@ -1,5 +1,6 @@
 import { Transaction, Category } from '../types';
 import { localMonth } from '../utils/localDate';
+import { isSpending } from '../utils/spending';
 
 /**
  * ML-based Prediction Service
@@ -77,7 +78,7 @@ export class PredictionService {
         categories.forEach(category => {
             const categoryTransactions = transactions.filter(t =>
                 t.category === category.name &&
-                t.type === 'debit' &&
+                isSpending(t) &&
                 localMonth(t.date) === selectedMonth
             );
 
@@ -169,7 +170,7 @@ export class PredictionService {
             const currentSpend = transactions
                 .filter(t =>
                     t.category === category.name &&
-                    t.type === 'debit' &&
+                    isSpending(t) &&
                     localMonth(t.date) === selectedMonth
                 )
                 .reduce((sum, t) => sum + t.amount, 0);
@@ -208,7 +209,7 @@ export class PredictionService {
 
         // Get transactions for the selected month
         const monthTransactions = transactions.filter(t =>
-            localMonth(t.date) === selectedMonth && t.type === 'debit'
+            localMonth(t.date) === selectedMonth && isSpending(t)
         );
 
         // Group by category
@@ -268,7 +269,7 @@ export class PredictionService {
         const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         const patterns: SpendingPattern[] = [];
 
-        const debitTransactions = transactions.filter(t => t.type === 'debit');
+        const debitTransactions = transactions.filter(t => isSpending(t));
 
         dayNames.forEach((dayName, dayIndex) => {
             const dayTransactions = debitTransactions.filter(t => {
@@ -488,7 +489,7 @@ export class PredictionService {
         return transactions
             .filter(t =>
                 t.category === categoryName &&
-                t.type === 'debit' &&
+                isSpending(t) &&
                 localMonth(t.date) === prevMonthStr
             )
             .reduce((sum, t) => sum + t.amount, 0);
