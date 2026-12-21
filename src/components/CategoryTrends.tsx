@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Transaction, Category } from '../types';
 import { localMonth, monthStart, shiftMonth } from '../utils/localDate';
+import { isSpending } from '../utils/spending';
 
 interface CategoryTrendsProps {
     transactions: Transaction[];
@@ -21,7 +22,7 @@ const CategoryTrends: React.FC<CategoryTrendsProps> = ({ transactions, categorie
         const spendingByCat: Record<string, number> = {};
 
         // Filter txs for last 6 months
-        const relevantTxs = transactions.filter(t => months.includes(localMonth(t.date)) && t.type === 'debit');
+        const relevantTxs = transactions.filter(t => months.includes(localMonth(t.date)) && isSpending(t));
 
         // Find top categories
         relevantTxs.forEach(t => {

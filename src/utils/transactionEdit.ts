@@ -2,8 +2,11 @@ import { Transaction } from '../types';
 import { ManualEntry, buildManualTransaction } from './manualTransaction';
 import { localDay } from './localDate';
 
-/** What the Edit Transaction form holds, as typed. Same fields as Add Transaction. */
-export type TransactionEditEntry = ManualEntry;
+/** What the Edit Transaction form holds, as typed: Add Transaction's fields plus one switch. */
+export interface TransactionEditEntry extends ManualEntry {
+  /** Not spending or income: a move between own accounts or a card bill. */
+  notCounted: boolean;
+}
 
 export type TransactionEditResult =
   | { ok: true; transaction: Transaction; changed: boolean; error?: undefined }
@@ -20,6 +23,7 @@ export function entryFromTransaction(tx: Transaction): TransactionEditEntry {
     category: tx.category,
     type: tx.type,
     day: localDay(tx.date),
+    notCounted: tx.isTransfer === true,
   };
 }
 
@@ -76,13 +80,19 @@ export function applyTransactionEdit(
     category,
     date: dayChanged ? moveToDay(original.date, entry.day, now) : original.date,
   };
+  if (entry.notCounted) {
+    updated.isTransfer = true;
+  } else {
+    delete updated.isTransfer;
+  }
 
   const changed =
     updated.amount !== original.amount ||
     updated.merchant !== original.merchant ||
     updated.type !== original.type ||
     updated.category !== original.category ||
-    updated.date !== original.date;
+    updated.date !== original.date ||
+    (updated.isTransfer === true) !== (original.isTransfer === true);
 
   return { ok: true, transaction: changed ? updated : original, changed };
 }

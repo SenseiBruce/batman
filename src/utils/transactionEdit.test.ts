@@ -27,6 +27,7 @@ describe('entryFromTransaction', () => {
       category: 'Other',
       type: 'debit',
       day: '2026-03-08',
+      notCounted: false,
     });
   });
 
@@ -41,7 +42,14 @@ describe('applyTransactionEdit', () => {
   it('changes amount, merchant, type and category and keeps everything else', () => {
     const result = applyTransactionEdit(
       smsTx,
-      { amount: '1,250', merchant: '  Zomato  ', category: 'Food & Dining', type: 'credit', day: '2026-03-08' },
+      {
+        amount: '1,250',
+        merchant: '  Zomato  ',
+        category: 'Food & Dining',
+        type: 'credit',
+        day: '2026-03-08',
+        notCounted: false,
+      },
       now
     );
     expect(result).toEqual({
@@ -113,5 +121,28 @@ describe('applyTransactionEdit', () => {
     const future = { ...smsTx, date: '2026-03-20T00:00:00.000Z' };
     const result = applyTransactionEdit(future, { ...entryFromTransaction(future), amount: '10' }, now);
     expect(result.ok && result.transaction).toEqual({ ...future, amount: 10 });
+  });
+
+  it('marks a transaction as not spending or income, and back', () => {
+    const marked = applyTransactionEdit(
+      smsTx,
+      { ...entryFromTransaction(smsTx), notCounted: true },
+      now
+    );
+    expect(marked).toEqual({ ok: true, changed: true, transaction: { ...smsTx, isTransfer: true } });
+    expect(entryFromTransaction(marked.transaction!).notCounted).toBe(true);
+
+    const unmarked = applyTransactionEdit(
+      marked.transaction!,
+      { ...entryFromTransaction(marked.transaction!), notCounted: false },
+      now
+    );
+    expect(unmarked).toEqual({ ok: true, changed: true, transaction: smsTx });
+  });
+
+  it('treats an explicit false the same as no mark', () => {
+    const plain = { ...smsTx, isTransfer: false };
+    const result = applyTransactionEdit(plain, entryFromTransaction(plain), now);
+    expect(result.changed).toBe(false);
   });
 });

@@ -172,6 +172,23 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             </select>
           </div>
 
+          <label className="flex items-start gap-3 bg-gray-900 rounded-xl p-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={entry.notCounted}
+              onChange={(e) => set({ notCounted: e.target.checked })}
+              aria-describedby="edit-not-counted-hint"
+              className="mt-1 h-4 w-4 accent-blue-500"
+            />
+            <span>
+              <span className="block text-sm text-white">Not spending or income</span>
+              <span id="edit-not-counted-hint" className="block text-xs text-gray-400">
+                Money moved between your own accounts, or a credit card bill. It stays in
+                the list but is left out of totals, budgets and charts.
+              </span>
+            </span>
+          </label>
+
           {transaction.rawSms && (
             <details className="text-xs text-gray-400">
               <summary className="cursor-pointer">Bank SMS</summary>
