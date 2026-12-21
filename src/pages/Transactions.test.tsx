@@ -28,6 +28,14 @@ vi.mock('../services/secureStorageService', () => ({
   },
 }));
 
+vi.mock('../services/merchantLearningService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/merchantLearningService')>();
+  return {
+    ...actual,
+    MerchantLearningService: { learnMapping: vi.fn().mockResolvedValue(undefined) },
+  };
+});
+
 vi.mock('../utils/export', () => ({
   exportToCSV: vi.fn(),
 }));
@@ -49,6 +57,7 @@ vi.mock('@capacitor/core', () => ({
 
 import { fetchAllSmsTransactions, checkSmsPermissionsOnly } from '../services/smsService';
 import { exportToCSV } from '../utils/export';
+import { MerchantLearningService } from '../services/merchantLearningService';
 
 const categories: Category[] = [
   { id: '1', name: 'Food & Dining', color: '#F87171', icon: '🍔', budget: 5000 },
@@ -307,5 +316,61 @@ describe('Transactions page', () => {
       />
     );
     expect(screen.getByText('Not counted')).toBeTruthy();
+  });
+
+  describe('changing a category', () => {
+    const twoCategories: Category[] = [
+      ...categories,
+      { id: '2', name: 'Groceries', color: '#34D399', icon: '🛒', budget: 3000 },
+    ];
+    const earlier: Transaction = {
+      ...sampleTx,
+      id: 't0',
+      merchant: 'SWIGGY',
+      date: new Date(Date.now() - 60_000).toISOString(),
+    };
+    const pending: Transaction = { ...sampleTx, id: 'tp', isPending: true };
+
+    const renderPage = (onUpdate = vi.fn(), onBulkUpdate = vi.fn()) => {
+      render(
+        <Transactions
+          transactions={[sampleTx, earlier, pending]}
+          categories={twoCategories}
+          onDelete={vi.fn()}
+          onAdd={vi.fn()}
+          onBulkAdd={onBulkAdd}
+          onUpdate={onUpdate}
+          onBulkUpdate={onBulkUpdate}
+        />
+      );
+      fireEvent.click(screen.getAllByText('Food & Dining', { selector: 'button' })[0]);
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Groceries' } });
+      return { onUpdate, onBulkUpdate };
+    };
+
+    beforeEach(() => {
+      vi.mocked(MerchantLearningService.learnMapping).mockClear();
+    });
+
+    it('remembers the merchant and offers to move its other transactions', () => {
+      const { onUpdate, onBulkUpdate } = renderPage();
+      expect(onUpdate).toHaveBeenCalledWith({ ...sampleTx, category: 'Groceries' });
+      expect(MerchantLearningService.learnMapping).toHaveBeenCalledWith('Swiggy', 'Groceries');
+      expect(
+        screen.getByText(
+          'Also move 1 other Swiggy transaction to Groceries? New ones from Swiggy will go there too.'
+        )
+      ).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Move them' }));
+      expect(onBulkUpdate).toHaveBeenCalledWith([{ ...earlier, category: 'Groceries' }]);
+    });
+
+    it('changes only the one transaction when asked', () => {
+      const { onBulkUpdate } = renderPage();
+      fireEvent.click(screen.getByRole('button', { name: 'Just this one' }));
+      expect(onBulkUpdate).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Also move/)).toBeNull();
+    });
   });
 });
