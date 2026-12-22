@@ -217,7 +217,7 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                 </div>
             ) : (
                 <div className="space-y-3">
-                    <SettleUpPanel splits={splits} onChanged={loadData} />
+                    <SettleUpPanel splits={splits} onChanged={loadData} formatAmount={formatExactAmount} />
                     {friends.length === 0 ? (
                         <div className="text-center py-12">
                             <div className="text-6xl mb-4">👥</div>
