@@ -25,6 +25,7 @@ export interface Transaction {
   transferAccountId?: string; // For transfers: the destination account
   isTransfer?: boolean;
   isPending?: boolean; // If true, requires user review
+  note?: string; // The user's own note, e.g. what a payment was for
 }
 
 export interface BudgetConfig {
@@ -70,7 +71,10 @@ export interface Goal {
   name: string;
   targetAmount: number;
   savedAmount: number;
+  /** Target date, YYYY-MM-DD. */
   deadline?: string;
+  /** When the goal was made (ISO). Older goals keep the time in their goal-<ms> id. */
+  createdAt?: string;
   icon: string;
   color: string;
   isCompleted: boolean;

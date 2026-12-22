@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Transaction, Category } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import {
     loadCustomReportsGroupBy,
     persistCustomReportsGroupBy,
@@ -32,6 +33,7 @@ type GroupBy = 'day' | 'week' | 'month';
 const CHART_COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#6366f1'];
 
 const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories, onBack }) => {
+    const { formatExactAmount } = useCurrency();
     const reportRef = useRef<HTMLDivElement>(null);
 
     const [startDate, setStartDate] = useState<string>(() => loadCustomReportsDateRange().startDate);
@@ -266,7 +268,7 @@ const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories,
 
                 <div className="bg-gradient-to-r from-blue-600 to-blue-500 rounded-xl p-4 mb-6">
                     <p className="text-sm text-blue-100">Total in Period</p>
-                    <p className="text-3xl font-bold">₹{totalAmount.toLocaleString()}</p>
+                    <p className="text-3xl font-bold">{formatExactAmount(totalAmount)}</p>
                     <p className="text-sm text-blue-100 mt-1">{filteredTransactions.length} transactions</p>
                 </div>
 
@@ -338,7 +340,7 @@ const CustomReports: React.FC<CustomReportsProps> = ({ transactions, categories,
                                             </td>
                                             <td className="px-4 py-3 text-sm text-gray-200">{tx.merchant}</td>
                                             <td className="px-4 py-3 text-sm"><span className="text-gray-400">{tx.category}</span></td>
-                                            <td className="px-4 py-3 text-sm text-right font-medium text-white">₹{tx.amount.toLocaleString()}</td>
+                                            <td className="px-4 py-3 text-sm text-right font-medium text-white">{formatExactAmount(tx.amount)}</td>
                                         </tr>
                                     ))}
                                 </tbody>

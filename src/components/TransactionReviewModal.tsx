@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Transaction, Category } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HapticService } from '../services/hapticService';
 
@@ -22,6 +23,7 @@ export const TransactionReviewModal: React.FC<TransactionReviewModalProps> = ({
   onApproveAll,
   onDiscard,
 }) => {
+  const { formatExactAmount } = useCurrency();
   // Local state to track changes before saving
   const [editingTx, setEditingTx] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -202,7 +204,7 @@ export const TransactionReviewModal: React.FC<TransactionReviewModalProps> = ({
                         <div
                           className={`text-lg font-bold ${tx.type === 'credit' ? 'text-green-400' : 'text-white'}`}
                         >
-                          {tx.type === 'credit' ? '+' : ''}₹{tx.amount.toLocaleString()}
+                          {tx.type === 'credit' ? '+' : ''}{formatExactAmount(tx.amount)}
                         </div>
                       </div>
 

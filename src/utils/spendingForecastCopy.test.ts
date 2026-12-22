@@ -31,4 +31,21 @@ describe('formatSpendingForecast', () => {
       }),
     ).toContain('Projected Overspend');
   });
+
+  it('uses the currency chosen in Settings', () => {
+    expect(
+      formatSpendingForecast({
+        monthLabel: 'August 2026',
+        projectedTotal: 12345.6,
+        overBudget: false,
+        totalBudget: 15000,
+        dailyAvg: 823.4,
+        dayOfMonth: 15,
+        daysInMonth: 31,
+        formatAmount: (n: number) => `$${n.toLocaleString('en-US')}`,
+      }),
+    ).toBe(
+      'Spending forecast (August 2026): $12,346 projected — On Track\nBudget: $15,000 · Daily avg: $823 · Day 15 of 31',
+    );
+  });
 });

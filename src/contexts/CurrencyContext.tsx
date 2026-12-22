@@ -7,7 +7,10 @@ interface CurrencyContextType {
     currencyCode: CurrencyCode;
     currencySymbol: string;
     setCurrency: (code: CurrencyCode) => Promise<void>;
+    /** Whole units, like the Dashboard: ₹1,250. */
     formatAmount: (amount: number) => string;
+    /** Keeps the paise or cents when there are any: ₹1,250.50. For a single payment or balance. */
+    formatExactAmount: (amount: number) => string;
 }
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
@@ -25,6 +28,27 @@ export const CURRENCIES: Record<CurrencyCode, { symbol: string; name: string; lo
     RUB: { symbol: '₽', name: 'Russian Ruble', locale: 'ru-RU' },
     BRL: { symbol: 'R$', name: 'Brazilian Real', locale: 'pt-BR' },
 };
+
+/**
+ * An amount in a currency, grouped the way that currency's country writes it
+ * (1,00,000 for INR, 100,000 for USD). Up to maxFractionDigits decimals are
+ * shown, and only when the amount has them. Usable outside React.
+ */
+export function formatMoney(amount: number, code: CurrencyCode, maxFractionDigits = 0): string {
+    const meta = CURRENCIES[code] ?? CURRENCIES.INR;
+    const currency = CURRENCIES[code] ? code : 'INR';
+    const value = Number.isFinite(amount) ? amount : 0;
+    try {
+        return new Intl.NumberFormat(meta.locale, {
+            style: 'currency',
+            currency,
+            minimumFractionDigits: 0,
+            maximumFractionDigits: maxFractionDigits,
+        }).format(value);
+    } catch {
+        return `${meta.symbol}${value.toLocaleString(undefined, { maximumFractionDigits: maxFractionDigits })}`;
+    }
+}
 
 export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [currencyCode, setCurrencyCode] = useState<CurrencyCode>('INR');
@@ -72,28 +96,17 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         await SecureStorageService.set('currency_preference', code);
     };
 
-    const formatAmount = (amount: number) => {
-        const { locale, symbol } = CURRENCIES[currencyCode];
-        // Use Intl for proper locale formatting (e.g. 1,00,000 for INR vs 100,000 for USD)
-        try {
-            return new Intl.NumberFormat(locale, {
-                style: 'currency',
-                currency: currencyCode,
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 0,
-            }).format(amount);
-        } catch {
-            // Fallback
-            return `${symbol}${amount.toLocaleString()}`;
-        }
-    };
+    // Intl gives each currency its own grouping (1,00,000 for INR vs 100,000 for USD)
+    const formatAmount = (amount: number) => formatMoney(amount, currencyCode);
+    const formatExactAmount = (amount: number) => formatMoney(amount, currencyCode, 2);
 
     return (
         <CurrencyContext.Provider value={{
             currencyCode,
             currencySymbol: CURRENCIES[currencyCode].symbol,
             setCurrency,
-            formatAmount
+            formatAmount,
+            formatExactAmount
         }}>
             {children}
         </CurrencyContext.Provider>

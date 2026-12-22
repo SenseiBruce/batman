@@ -35,4 +35,9 @@ describe('subscriptionSummary', () => {
       ].join('\n')
     );
   });
+
+  it('uses the currency chosen in Settings', () => {
+    expect(formatSubscriptionSummary([netflix], (n: number) => `$${n.toLocaleString('en-US')}`)).toContain('Netflix  $199 / 30d');
+    expect(formatSubscriptionSummary([netflix], (n: number) => `$${n.toLocaleString('en-US')}`)).toContain('Est. monthly: $199');
+  });
 });

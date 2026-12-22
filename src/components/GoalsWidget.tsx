@@ -5,6 +5,8 @@ import { HapticService } from '../services/hapticService';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { formatGoalsSummary } from '../utils/goalsSummary';
 import { applySavings, goalProgress, parseGoalTarget } from '../utils/goalSavings';
+import { describeGoalPlan, parseGoalDeadline, planGoal } from '../utils/goalPlan';
+import { localDay } from '../utils/localDate';
 
 interface GoalsWidgetProps {
   goals: Goal[];
@@ -25,6 +27,12 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
   const [newGoalTarget, setNewGoalTarget] = useState('');
   const [copied, setCopied] = useState(false);
   const [addError, setAddError] = useState('');
+  const [newGoalDeadline, setNewGoalDeadline] = useState('');
+  // The goal whose target date is being changed, and the date typed so far.
+  const [editingDateFor, setEditingDateFor] = useState<string | null>(null);
+  const [dateDraft, setDateDraft] = useState('');
+  const [dateError, setDateError] = useState('');
+  const today = localDay(new Date());
 
   const handleAdd = () => {
     const name = newGoalName.trim();
@@ -37,6 +45,11 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
       setAddError('Enter a target amount above 0.');
       return;
     }
+    const deadline = newGoalDeadline ? parseGoalDeadline(newGoalDeadline) : null;
+    if (newGoalDeadline && deadline === null) {
+      setAddError('Pick a target date from today on, or leave it empty.');
+      return;
+    }
     setAddError('');
 
     const goal: Goal = {
@@ -47,11 +60,14 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
       icon: '🎯',
       color: 'bg-blue-500',
       isCompleted: false,
+      createdAt: new Date().toISOString(),
+      ...(deadline ? { deadline } : {}),
     };
 
     onAddGoal(goal);
     setNewGoalName('');
     setNewGoalTarget('');
+    setNewGoalDeadline('');
     setIsAdding(false);
     HapticService.success();
   };
@@ -71,6 +87,30 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
     } else {
       HapticService.medium();
     }
+  };
+
+  const startDateEdit = (goal: Goal) => {
+    setEditingDateFor(goal.id);
+    setDateDraft(goal.deadline ?? '');
+    setDateError('');
+    HapticService.light();
+  };
+
+  const saveDeadline = (goal: Goal, clear = false) => {
+    if (clear || dateDraft === '') {
+      const { deadline: _old, ...rest } = goal;
+      onUpdateGoal(rest);
+    } else {
+      const deadline = parseGoalDeadline(dateDraft);
+      if (deadline === null) {
+        setDateError('Pick a date from today on.');
+        return;
+      }
+      onUpdateGoal({ ...goal, deadline });
+    }
+    setEditingDateFor(null);
+    setDateError('');
+    HapticService.medium();
   };
 
   const handleDelete = (goal: Goal) => {
@@ -131,6 +171,17 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
             className="w-full bg-gray-700 text-white rounded-lg p-3 mb-3 outline-none focus:ring-2 focus:ring-blue-500"
             value={newGoalTarget}
             onChange={(e) => setNewGoalTarget(e.target.value)}
+          />
+          <label className="block text-xs text-gray-400 mb-1" htmlFor="new-goal-deadline">
+            Target date (optional)
+          </label>
+          <input
+            id="new-goal-deadline"
+            type="date"
+            min={today}
+            className="w-full bg-gray-700 text-white rounded-lg p-3 mb-3 outline-none focus:ring-2 focus:ring-blue-500"
+            value={newGoalDeadline}
+            onChange={(e) => setNewGoalDeadline(e.target.value)}
           />
           {addError && (
             <p role="alert" className="text-red-400 text-sm mb-3">
@@ -196,6 +247,67 @@ export const GoalsWidget: React.FC<GoalsWidgetProps> = ({
                 percentage={goalProgress(goal)}
                 color={goal.isCompleted ? 'bg-green-500' : 'bg-blue-500'}
               />
+
+              {!goal.isCompleted && (
+                <div className="mt-2 relative z-10" onClick={(e) => e.stopPropagation()}>
+                  {describeGoalPlan(planGoal(goal), formatAmount).map((line) => (
+                    <p key={line} className="text-xs text-gray-400">
+                      {line}
+                    </p>
+                  ))}
+                  {editingDateFor === goal.id ? (
+                    <div className="mt-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="date"
+                          min={today}
+                          aria-label={`Target date for ${goal.name}`}
+                          value={dateDraft}
+                          onChange={(e) => setDateDraft(e.target.value)}
+                          className="flex-1 min-w-0 bg-gray-700 text-white text-sm rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => saveDeadline(goal)}
+                          className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs rounded-lg"
+                        >
+                          Save date
+                        </button>
+                        {goal.deadline && (
+                          <button
+                            type="button"
+                            onClick={() => saveDeadline(goal, true)}
+                            className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded-lg"
+                          >
+                            Remove date
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingDateFor(null)}
+                          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded-lg"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      {dateError && (
+                        <p role="alert" className="text-red-400 text-xs mt-1">
+                          {dateError}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => startDateEdit(goal)}
+                      aria-label={`${goal.deadline ? 'Change' : 'Set'} target date for ${goal.name}`}
+                      className="mt-1 text-blue-400 text-xs font-medium"
+                    >
+                      {goal.deadline ? 'Change date' : 'Set target date'}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {goal.isCompleted && (
                 <div className="absolute bottom-0 right-0 p-1 bg-green-500/20 rounded-tl-xl border-t border-l border-green-500/30">
