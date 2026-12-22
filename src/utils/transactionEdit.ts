@@ -6,8 +6,7 @@ import { localDay } from './localDate';
 export interface TransactionEditEntry extends ManualEntry {
   /** Not spending or income: a move between own accounts or a card bill. */
   notCounted: boolean;
-  /** The note as typed; blank removes it. */
-  note: string;
+  // `note` (from ManualEntry): the note as typed; blank or missing removes it.
 }
 
 export type TransactionEditResult =

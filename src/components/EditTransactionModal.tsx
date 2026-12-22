@@ -181,7 +181,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               id="edit-note"
               type="text"
               maxLength={NOTE_MAX_LENGTH}
-              value={entry.note}
+              value={entry.note ?? ''}
               onChange={(e) => set({ note: e.target.value })}
               placeholder="e.g. Team lunch, split later"
               className="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"
