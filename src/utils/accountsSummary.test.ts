@@ -31,4 +31,10 @@ describe('formatAccountsSummary', () => {
     expect(text).toContain('HDFC (bank): ₹12,000');
     expect(text).toContain('Amex (credit card): ₹-2,500');
   });
+
+  it('uses the currency chosen in Settings', () => {
+    expect(formatAccountsSummary([savings], 12000.5, (n: number) => `$${n.toLocaleString('en-US')}`)).toBe(
+      'Accounts — Net worth: $12,000.5\n• HDFC (bank): $12,000',
+    );
+  });
 });

@@ -6,8 +6,10 @@ export function formatSpendingForecast(input: {
   dailyAvg: number;
   dayOfMonth: number;
   daysInMonth: number;
+  formatAmount?: (n: number) => string;
 }): string {
-  const rupee = (n: number) => `₹${Math.round(n)}`;
+  const format = input.formatAmount ?? ((n: number) => `₹${n}`);
+  const rupee = (n: number) => format(Math.round(n));
   const status = input.overBudget ? 'Projected Overspend' : 'On Track';
   return [
     `Spending forecast (${input.monthLabel}): ${rupee(input.projectedTotal)} projected — ${status}`,

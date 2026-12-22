@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Account } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import { motion } from 'framer-motion';
 
 interface TransferModalProps {
@@ -16,6 +17,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     onClose,
     onTransfer
 }) => {
+    const { currencySymbol, formatExactAmount } = useCurrency();
     const [sourceId, setSourceId] = useState('');
     const [destId, setDestId] = useState('');
     const [amount, setAmount] = useState('');
@@ -45,7 +47,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         if (saving) return;
         const value = Number(amount);
         if (!amount.trim() || !Number.isFinite(value) || Math.round(value * 100) <= 0) {
-            setError('Enter an amount of at least ₹0.01.');
+            setError(`Enter an amount of at least ${formatExactAmount(0.01)}.`);
             return;
         }
         if (!sourceId || !destId || sourceId === destId) {
@@ -90,7 +92,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
                         >
                             {accounts.map(acc => (
                                 <option key={acc.id} value={acc.id}>
-                                    {acc.icon} {acc.name} (₹{acc.balance.toLocaleString('en-IN')})
+                                    {acc.icon} {acc.name} ({formatExactAmount(acc.balance)})
                                 </option>
                             ))}
                         </select>
@@ -114,7 +116,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
                         >
                             {accounts.map(acc => (
                                 <option key={acc.id} value={acc.id} disabled={acc.id === sourceId}>
-                                    {acc.icon} {acc.name} (₹{acc.balance.toLocaleString('en-IN')})
+                                    {acc.icon} {acc.name} ({formatExactAmount(acc.balance)})
                                 </option>
                             ))}
                         </select>
@@ -124,7 +126,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
                     <div>
                         <label htmlFor="transfer-amount" className="block text-xs text-gray-400 mb-1">Amount</label>
                         <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">₹</span>
+                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">{currencySymbol}</span>
                             <input
                                 id="transfer-amount"
                                 type="number"

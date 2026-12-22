@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { queryJarvis } from '../services/geminiService';
 import { Transaction } from '../types';
+import type { CurrencyCode } from './CurrencyContext';
 import { SecureStorageService } from '../services/secureStorageService';
 import { HapticService } from '../services/hapticService';
 
@@ -32,7 +33,12 @@ interface JarvisContextType {
     setCurrentConversationId: (id: string) => void;
     createNewConversation: () => void;
     deleteConversation: (id: string) => void;
-    sendMessage: (message: string, transactions: Transaction[], apiKey: string) => Promise<void>;
+    sendMessage: (
+        message: string,
+        transactions: Transaction[],
+        apiKey: string,
+        currencyCode?: CurrencyCode
+    ) => Promise<void>;
     markResponseAsRead: () => void;
 }
 
@@ -109,7 +115,12 @@ export const JarvisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ));
     }, []);
 
-    const sendMessage = useCallback(async (message: string, transactions: Transaction[], apiKey: string) => {
+    const sendMessage = useCallback(async (
+        message: string,
+        transactions: Transaction[],
+        apiKey: string,
+        currencyCode?: CurrencyCode
+    ) => {
         if (!currentConversationId || !message.trim()) return;
 
         const userMsg: Message = { id: Date.now().toString(), role: 'user', text: message };
@@ -142,7 +153,7 @@ export const JarvisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
             // Race between API call and timeout
             const responseText = await Promise.race([
-                queryJarvis(message, transactions, apiKey, conversationHistory),
+                queryJarvis(message, transactions, apiKey, conversationHistory, currencyCode),
                 timeoutPromise
             ]);
 
