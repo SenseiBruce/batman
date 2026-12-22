@@ -482,6 +482,7 @@ const App: React.FC = () => {
                 <Route path="/budget-settings" element={
                   <BudgetSettingsPage
                     categories={categories}
+                    transactions={transactions}
                     onUpdateCategory={updateCategory}
                     onBack={() => navigate('/')}
                   />

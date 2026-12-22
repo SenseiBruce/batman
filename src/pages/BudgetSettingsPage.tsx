@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { Category, BudgetConfig } from '../types';
+import React, { useMemo, useState } from 'react';
+import { Category, BudgetConfig, Transaction } from '../types';
 import { BudgetService } from '../services/budgetService';
 import { HapticService } from '../services/hapticService';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { alertsOn, alertThreshold } from '../utils/categoryBudget';
 import { budgetPeriodOf } from '../utils/budgetPeriod';
+import { budgetSuggestionText, suggestBudget } from '../utils/budgetSuggestion';
+import { localDay } from '../utils/localDate';
 
 const PERIOD_LABEL = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' } as const;
 const PER_PERIOD = { weekly: 'per week', monthly: 'per month', yearly: 'per year' } as const;
@@ -19,12 +21,15 @@ interface BudgetSettingsPageProps {
     categories: Category[];
     onUpdateCategory: (category: Category) => void;
     onBack: () => void;
+    /** Saved transactions, to suggest an amount from what you really spend. */
+    transactions?: Transaction[];
 }
 
 const BudgetSettingsPage: React.FC<BudgetSettingsPageProps> = ({
     categories,
     onUpdateCategory,
-    onBack
+    onBack,
+    transactions = [],
 }) => {
     const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
     const { formatAmount } = useCurrency();
@@ -79,6 +84,7 @@ const BudgetSettingsPage: React.FC<BudgetSettingsPageProps> = ({
                 {selectedCategory && (
                     <BudgetConfigModal
                         category={selectedCategory}
+                        transactions={transactions}
                         onClose={() => setSelectedCategory(null)}
                         onSave={(updated) => {
                             onUpdateCategory(updated);
@@ -93,16 +99,18 @@ const BudgetSettingsPage: React.FC<BudgetSettingsPageProps> = ({
 
 interface BudgetConfigModalProps {
     category: Category;
+    transactions: Transaction[];
     onClose: () => void;
     onSave: (category: Category) => void;
 }
 
 const BudgetConfigModal: React.FC<BudgetConfigModalProps> = ({
     category,
+    transactions,
     onClose,
     onSave
 }) => {
-    const { currencySymbol } = useCurrency();
+    const { currencySymbol, formatAmount } = useCurrency();
     const [budget, setBudget] = useState(category.budget.toString());
     // Start from what the category really does today, so a category that was
     // never set up here shows its real alert state and level.
@@ -114,6 +122,14 @@ const BudgetConfigModal: React.FC<BudgetConfigModalProps> = ({
             alerts: { enabled: alertsOn(category), threshold: alertThreshold(category) },
         };
     });
+
+    // What this category really cost over the last finished weeks or months.
+    const suggestion = useMemo(
+        () => suggestBudget(category.name, transactions, config.period, localDay(new Date())),
+        [category.name, transactions, config.period]
+    );
+    const canUseSuggestion =
+        suggestion !== null && suggestion.amount > 0 && parseFloat(budget) !== suggestion.amount;
 
     const handleSave = () => {
         const periodChanged = config.period !== budgetPeriodOf(category);
@@ -160,6 +176,25 @@ const BudgetConfigModal: React.FC<BudgetConfigModalProps> = ({
                                 className="w-full bg-gray-800 border border-gray-700 rounded-xl py-3 pl-10 pr-4 text-white text-lg font-bold focus:border-blue-500 outline-none"
                             />
                         </div>
+                        {suggestion && (
+                            <div className="mt-2 flex items-center justify-between gap-3">
+                                <p className="text-gray-400 text-xs">
+                                    {budgetSuggestionText(suggestion, category.name, formatAmount)}
+                                </p>
+                                {canUseSuggestion && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setBudget(String(suggestion.amount));
+                                            HapticService.selectionChanged();
+                                        }}
+                                        className="shrink-0 px-3 py-1.5 bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 rounded-lg text-xs font-medium"
+                                    >
+                                        Use {formatAmount(suggestion.amount)}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {/* Period Selection */}
