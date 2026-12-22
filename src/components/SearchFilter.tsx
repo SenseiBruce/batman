@@ -1,7 +1,8 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Category } from '../types';
 import { loadTxSearchQuery, persistTxSearchQuery } from '../utils/txSearchQuery';
 import { loadTxCategoryFilter, persistTxCategoryFilter } from '../utils/txCategoryFilter';
+import { TX_KIND_OPTIONS } from '../utils/transactionKind';
 
 interface SearchFilterProps {
     onSearchChange: (query: string) => void;
@@ -16,6 +17,8 @@ export interface FilterState {
     dateTo: string;
     amountMin: string;
     amountMax: string;
+    /** '' (all), 'spending', 'income' or 'not-counted'; see utils/transactionKind. */
+    kind?: string;
 }
 
 const SearchFilter: React.FC<SearchFilterProps> = ({
@@ -34,6 +37,17 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
     useEffect(() => {
         onFilterChange(filters);
     }, []);
+
+    // Follow filters the page itself resets (its "Clear filters" on an empty
+    // list), so the chips and fields never show a filter that is no longer on.
+    const firstSync = useRef(true);
+    useEffect(() => {
+        if (firstSync.current) {
+            firstSync.current = false;
+            return;
+        }
+        setFilters(currentFilters);
+    }, [currentFilters]);
 
     useEffect(() => {
         persistTxCategoryFilter(filters.category);
@@ -69,7 +83,8 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
             dateFrom: '',
             dateTo: '',
             amountMin: '',
-            amountMax: ''
+            amountMax: '',
+            kind: ''
         };
         setFilters(emptyFilters);
         setSearchQuery('');
@@ -78,7 +93,8 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
     };
 
     const hasActiveFilters = filters.category || filters.dateFrom || filters.dateTo ||
-        filters.amountMin || filters.amountMax || searchQuery;
+        filters.amountMin || filters.amountMax || filters.kind || searchQuery;
+    const activeKind = filters.kind ?? '';
 
     return (
         <div className="mb-4">
@@ -89,7 +105,7 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
                         type="text"
                         value={searchQuery}
                         onChange={handleSearchChange}
-                        placeholder="Search by merchant name..."
+                        placeholder="Search merchant, category or note..."
                         className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 pl-10 text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
                     />
                     <svg
@@ -125,6 +141,24 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
                         </svg>
                     </button>
                 )}
+            </div>
+
+            {/* Kind: all, spending, income or not counted */}
+            <div className="flex gap-2 mb-3 overflow-x-auto" role="group" aria-label="Show transactions">
+                {TX_KIND_OPTIONS.map(option => (
+                    <button
+                        key={option.value || 'all'}
+                        type="button"
+                        aria-pressed={activeKind === option.value}
+                        onClick={() => handleFilterChange('kind', option.value)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${activeKind === option.value
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-gray-800 text-gray-300 border border-gray-700'
+                            }`}
+                    >
+                        {option.label}
+                    </button>
+                ))}
             </div>
 
             {/* Filter Panel */}

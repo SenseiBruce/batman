@@ -9,6 +9,21 @@ export interface ManualEntry {
   type: TransactionType;
   /** YYYY-MM-DD from the date field, in the phone's own time zone. */
   day: string;
+  /** Optional note, such as what the payment was for. */
+  note?: string;
+}
+
+/** Longest note kept on a transaction. */
+export const NOTE_MAX_LENGTH = 200;
+
+/**
+ * A note as stored: spaces and line breaks squeezed to single spaces, cut to
+ * NOTE_MAX_LENGTH characters, or undefined when nothing is left.
+ */
+export function cleanNote(note: string | undefined): string | undefined {
+  const text = (note ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return undefined;
+  return Array.from(text).slice(0, NOTE_MAX_LENGTH).join('').trim();
 }
 
 export type ManualResult =
@@ -53,16 +68,17 @@ export function buildManualTransaction(
     return { ok: false, error: 'The date cannot be in the future.' };
   }
 
-  return {
-    ok: true,
-    transaction: {
-      id,
-      amount: Math.round(amount * 100) / 100,
-      merchant,
-      type: entry.type,
-      category: entry.category,
-      date: entry.day === today ? now.toISOString() : `${entry.day}T00:00:00.000Z`,
-      isManual: true,
-    },
+  const transaction: Transaction = {
+    id,
+    amount: Math.round(amount * 100) / 100,
+    merchant,
+    type: entry.type,
+    category: entry.category,
+    date: entry.day === today ? now.toISOString() : `${entry.day}T00:00:00.000Z`,
+    isManual: true,
   };
+  const note = cleanNote(entry.note);
+  if (note) transaction.note = note;
+
+  return { ok: true, transaction };
 }

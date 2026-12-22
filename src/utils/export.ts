@@ -5,7 +5,7 @@ import { Transaction } from '../types';
 
 export type ExportOutcome = 'shared' | 'downloaded' | 'cancelled' | 'empty' | 'failed';
 
-const HEADERS = ['Date', 'Time', 'Merchant', 'Category', 'Amount', 'Type', 'Description'];
+const HEADERS = ['Date', 'Time', 'Merchant', 'Category', 'Amount', 'Type', 'Description', 'Note'];
 
 /**
  * Quote a cell for CSV. A cell that starts with =, +, -, @, a tab or a return
@@ -48,6 +48,7 @@ export function buildTransactionsCsv(transactions: Transaction[]): string {
       Number.isFinite(t.amount) ? Number(t.amount.toFixed(2)) : '',
       t.type,
       t.rawSms || '',
+      t.note || '',
     ].map(csvCell);
   });
   return '﻿' + [HEADERS.map(csvCell), ...rows].map((row) => row.join(',')).join('\r\n');

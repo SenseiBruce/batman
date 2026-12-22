@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { parseSms, generateId } from '../utils/parser';
 import { parseSmsToTransaction } from '../services/smsService';
-import { buildManualTransaction } from '../utils/manualTransaction';
+import { NOTE_MAX_LENGTH, buildManualTransaction } from '../utils/manualTransaction';
 import { localDay } from '../utils/localDate';
 import { dedupeTransactions } from '../utils/transactionDedup';
 import { Transaction, Category, TransactionType } from '../types';
 
 import { DEFAULT_CATEGORIES } from '../constants';
 import { useCurrency } from '../contexts/CurrencyContext';
+import { QuickPicks } from '../components/QuickPicks';
+import { QuickPick } from '../utils/quickPicks';
 
 interface AddTransactionProps {
   onAdd: (t: Transaction) => void;
@@ -20,7 +22,7 @@ interface AddTransactionProps {
 const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, transactions = [] }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { currencySymbol } = useCurrency();
+  const { currencySymbol, formatExactAmount } = useCurrency();
   const state = location.state as { initialAmount?: number, initialMerchant?: string, initialCategory?: string } | null;
 
   const [mode, setMode] = useState<'manual' | 'sms'>(state ? 'manual' : 'sms');
@@ -37,6 +39,7 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
   );
   const [type, setType] = useState<TransactionType>('debit');
   const [day, setDay] = useState(today);
+  const [note, setNote] = useState('');
 
   const switchMode = (next: 'manual' | 'sms') => {
     setMode(next);
@@ -92,7 +95,7 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const result = buildManualTransaction(
-      { amount, merchant, category, type, day },
+      { amount, merchant, category, type, day, note },
       generateId()
     );
     if (!result.ok) {
@@ -101,6 +104,15 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
     }
     onAdd(result.transaction);
     navigate('/');
+  };
+
+  // Fill the form from an entry added before; the date stays as picked.
+  const applyPick = (pick: QuickPick) => {
+    setType(pick.type);
+    setAmount(String(pick.amount));
+    setMerchant(pick.merchant);
+    if (categories.some(c => c.name === pick.category)) setCategory(pick.category);
+    setError(null);
   };
 
   const sampleSms = "Rs 450 debited from A/c XX1234 at SWIGGY on 23-Nov-25. Avl Bal Rs 12000";
@@ -165,6 +177,13 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
         </div>
       ) : (
         <form onSubmit={handleManualSubmit} noValidate className="space-y-4">
+          <QuickPicks
+            transactions={transactions}
+            today={today}
+            formatAmount={formatExactAmount}
+            onPick={applyPick}
+          />
+
           <div className="bg-gray-800 p-1 rounded-lg flex" role="group" aria-label="Transaction type">
             <button
               type="button"
@@ -243,6 +262,19 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
                 <option key={c.id} value={c.name}>{c.icon} {c.name}</option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label htmlFor="add-note" className="block text-sm text-gray-400 mb-1">Note (optional)</label>
+            <input
+              id="add-note"
+              type="text"
+              maxLength={NOTE_MAX_LENGTH}
+              value={note}
+              onChange={e => setNote(e.target.value)}
+              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"
+              placeholder="e.g. Birthday gift"
+            />
           </div>
 
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}

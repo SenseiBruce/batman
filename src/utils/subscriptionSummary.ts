@@ -5,12 +5,15 @@ export function monthlyCost(sub: Subscription): number {
   return (sub.amount * 30) / days;
 }
 
-export function formatSubscriptionSummary(subs: Subscription[]): string {
+export function formatSubscriptionSummary(
+  subs: Subscription[],
+  formatAmount: (n: number) => string = (n) => `₹${n}`,
+): string {
   const lines = ['Jarvis subscriptions'];
   for (const sub of subs) {
-    lines.push(`${sub.merchant}  ₹${sub.amount} / ${sub.frequencyDays}d  next ${sub.nextDueDate}`);
+    lines.push(`${sub.merchant}  ${formatAmount(sub.amount)} / ${sub.frequencyDays}d  next ${sub.nextDueDate}`);
   }
   const total = subs.reduce((sum, sub) => sum + monthlyCost(sub), 0);
-  lines.push(`Est. monthly: ₹${Math.round(total)}`);
+  lines.push(`Est. monthly: ${formatAmount(Math.round(total))}`);
   return lines.join('\n');
 }
