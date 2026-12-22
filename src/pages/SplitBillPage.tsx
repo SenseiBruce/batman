@@ -9,6 +9,7 @@ import { UpiService } from '../services/upiService';
 import { shareText } from '../services/shareService';
 import { buildPaymentReminder, MY_UPI_ID_KEY } from '../utils/paymentReminder';
 import { computeFriendBalances } from '../utils/friendBalances';
+import SettleUpPanel from '../components/SettleUpPanel';
 import toast from 'react-hot-toast';
 
 type RemindFn = (name: string, amount: number, note?: string) => void;
@@ -214,6 +215,7 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                 </div>
             ) : (
                 <div className="space-y-3">
+                    <SettleUpPanel splits={splits} onChanged={loadData} />
                     {friends.length === 0 ? (
                         <div className="text-center py-12">
                             <div className="text-6xl mb-4">👥</div>
