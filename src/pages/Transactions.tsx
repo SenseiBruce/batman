@@ -19,6 +19,7 @@ import { BulkAddResult, coalesceBulkAddResult } from '../utils/transactionDedup'
 import { Capacitor } from '@capacitor/core';
 import { SecureStorageService } from '../services/secureStorageService';
 import { TimeCostDisplay } from '../components/TimeCostDisplay';
+import { DuplicatePaymentsBanner } from '../components/DuplicatePaymentsBanner';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { loadTxSelectedMonth, persistTxSelectedMonth } from '../utils/txSelectedMonth';
 import { loadTxViewMode, persistTxViewMode } from '../utils/txViewMode';
@@ -383,6 +384,8 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
           </button>
         </div>
       </div>
+
+      <DuplicatePaymentsBanner transactions={transactions} onDelete={onDelete} />
 
       {/* Month Selector */}
       <div className="flex items-center justify-between bg-gray-800 p-2 rounded-lg border border-gray-700 mb-4">
