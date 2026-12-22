@@ -8,6 +8,7 @@ import { localDay } from '../utils/localDate';
 vi.mock('../contexts/CurrencyContext', () => ({
   useCurrency: () => ({
     formatAmount: (n: number) => `₹${n}`,
+    formatExactAmount: (n: number) => `₹${n}`,
     currencySymbol: '₹',
     currencyCode: 'INR',
     setCurrency: vi.fn(),

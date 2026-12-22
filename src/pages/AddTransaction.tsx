@@ -22,7 +22,7 @@ interface AddTransactionProps {
 const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, transactions = [] }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { currencySymbol, formatAmount } = useCurrency();
+  const { currencySymbol, formatExactAmount } = useCurrency();
   const state = location.state as { initialAmount?: number, initialMerchant?: string, initialCategory?: string } | null;
 
   const [mode, setMode] = useState<'manual' | 'sms'>(state ? 'manual' : 'sms');
@@ -180,7 +180,7 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
           <QuickPicks
             transactions={transactions}
             today={today}
-            formatAmount={formatAmount}
+            formatAmount={formatExactAmount}
             onPick={applyPick}
           />
 
