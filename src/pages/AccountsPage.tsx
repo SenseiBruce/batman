@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Account, AccountType } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import { AccountService } from '../services/accountService';
 import { HapticService } from '../services/hapticService';
 import { formatAccountsSummary } from '../utils/accountsSummary';
@@ -17,6 +18,7 @@ const errorText = (err: unknown) =>
   err instanceof Error ? err.message : 'Something went wrong. Try again.';
 
 const AccountsPage: React.FC<AccountsPageProps> = ({ onBack }) => {
+  const { formatExactAmount } = useCurrency();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -83,7 +85,7 @@ const AccountsPage: React.FC<AccountsPageProps> = ({ onBack }) => {
             type="button"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(formatAccountsSummary(accounts, netWorth));
+                await navigator.clipboard.writeText(formatAccountsSummary(accounts, netWorth, formatExactAmount));
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
               } catch {
@@ -115,7 +117,7 @@ const AccountsPage: React.FC<AccountsPageProps> = ({ onBack }) => {
       {/* Net Worth Card */}
       <div className="bg-gradient-to-br from-blue-900 to-gray-800 p-6 rounded-2xl mb-6 shadow-lg border border-blue-800/50">
         <p className="text-blue-200 text-sm font-medium mb-1">Total Net Worth</p>
-        <h2 className="text-3xl font-bold text-white">₹{netWorth.toLocaleString()}</h2>
+        <h2 className="text-3xl font-bold text-white">{formatExactAmount(netWorth)}</h2>
       </div>
 
       {/* Accounts List */}
@@ -146,7 +148,7 @@ const AccountsPage: React.FC<AccountsPageProps> = ({ onBack }) => {
               </div>
               <div className="text-right">
                 <p className={`font-bold text-lg ${acc.balance < 0 ? 'text-red-400' : 'text-white'}`}>
-                  ₹{acc.balance.toLocaleString()}
+                  {formatExactAmount(acc.balance)}
                 </p>
               </div>
             </button>
