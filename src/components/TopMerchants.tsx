@@ -73,7 +73,7 @@ const TopMerchants: React.FC<TopMerchantsProps> = ({ transactions, selectedMonth
               </div>
               <p className="text-gray-200 font-medium truncate max-w-[150px]">{m.name}</p>
             </div>
-            <p className="text-white font-semibold">₹{m.amount.toLocaleString()}</p>
+            <p className="text-white font-semibold">{formatAmount(m.amount)}</p>
           </div>
         ))}
       </div>
