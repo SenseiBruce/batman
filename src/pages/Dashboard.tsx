@@ -19,6 +19,7 @@ import { PredictionsCard } from '../components/PredictionsCard';
 import { AddCategoryModal } from '../components/AddCategoryModal';
 import { CategoryTransactionsModal } from '../components/CategoryTransactionsModal';
 import { DashboardQuickActions } from '../components/DashboardQuickActions';
+import { UpcomingBillsCard } from '../components/UpcomingBillsCard';
 import { MerchantLearningService } from '../services/merchantLearningService';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 import { SecureStorageService } from '../services/secureStorageService';
@@ -32,6 +33,7 @@ import {
 } from '../utils/budgetAlerts';
 import { isSpending } from '../utils/spending';
 import { monthlyShare, periodNoun } from '../utils/budgetPeriod';
+import { NoSpendDaysCard } from '../components/NoSpendDaysCard';
 import {
   alertsOn,
   alertThreshold,
@@ -39,6 +41,7 @@ import {
   currentAlertInputs,
 } from '../utils/categoryBudget';
 import { WeeklyBudgetCard } from '../components/WeeklyBudgetCard';
+import { CashFlowCard } from '../components/CashFlowCard';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -98,7 +101,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [pendingTransactions.length]);
 
-  const dailyInsight = generateDailyInsight(transactions, categories, selectedMonth);
+  const dailyInsight = generateDailyInsight(transactions, categories, selectedMonth, formatAmount);
 
   const formatMonth = (isoMonth: string) => {
     const date = monthStart(isoMonth);
@@ -307,18 +310,21 @@ const Dashboard: React.FC<DashboardProps> = ({
         selectedMonth={selectedMonth}
       />
       <WeeklyBudgetCard categories={categories} transactions={transactions} today={today} />
+      <CashFlowCard transactions={transactions} selectedMonth={selectedMonth} />
       <PredictionsCard
         transactions={transactions}
         categories={categories}
         selectedMonth={selectedMonth}
       />
       <SmartInsightCard insight={dailyInsight} />
+      <UpcomingBillsCard today={today} />
       <GoalsWidget
         goals={goals}
         onAddGoal={onAddGoal}
         onUpdateGoal={onUpdateGoal}
         onDeleteGoal={onDeleteGoal}
       />
+      <NoSpendDaysCard transactions={transactions} selectedMonth={selectedMonth} today={today} />
 
       <AddCategoryModal
         isOpen={showAddModal}

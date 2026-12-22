@@ -3,6 +3,20 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { TransactionReviewModal } from './TransactionReviewModal';
 import { Category, Transaction } from '../types';
 
+vi.mock('../contexts/CurrencyContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../contexts/CurrencyContext')>();
+  return {
+    ...actual,
+    useCurrency: () => ({
+      currencyCode: 'INR',
+      currencySymbol: '₹',
+      setCurrency: async () => {},
+      formatAmount: (n: number) => actual.formatMoney(n, 'INR'),
+      formatExactAmount: (n: number) => actual.formatMoney(n, 'INR', 2),
+    }),
+  };
+});
+
 vi.mock('../services/hapticService', () => ({
   HapticService: {
     success: vi.fn(),

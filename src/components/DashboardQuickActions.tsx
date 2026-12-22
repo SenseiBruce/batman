@@ -27,7 +27,7 @@ const ActionButton: React.FC<{
 
 export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({ onOpenBudgetSettings }) => (
   <div className="mb-4 p-3 bg-gray-800 rounded-xl border border-gray-700 shadow-xl no-capture">
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-4 gap-2">
       <ActionButton label="Accounts" href="#/accounts" color="text-blue-400">
         <rect x="2" y="5" width="20" height="14" rx="2" />
         <line x1="2" y1="10" x2="22" y2="10" />
@@ -37,6 +37,10 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({ on
       </ActionButton>
       <ActionButton label="Reports" href="#/custom-reports" color="text-green-400">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+      </ActionButton>
+      <ActionButton label="Year" href="#/year-in-review" color="text-yellow-400">
+        <rect x="3" y="4" width="18" height="18" rx="2" strokeWidth={2} />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 2v4M8 2v4M3 10h18M8 15h.01M12 15h.01M16 15h.01" />
       </ActionButton>
       <ActionButton label="Wishlist" href="#/wishlist" color="text-orange-400">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v4M12 16h.01" />
