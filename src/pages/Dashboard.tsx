@@ -32,6 +32,7 @@ import {
 } from '../utils/budgetAlerts';
 import { isSpending } from '../utils/spending';
 import { monthlyShare, periodNoun } from '../utils/budgetPeriod';
+import { NoSpendDaysCard } from '../components/NoSpendDaysCard';
 import {
   alertsOn,
   alertThreshold,
@@ -321,6 +322,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         onUpdateGoal={onUpdateGoal}
         onDeleteGoal={onDeleteGoal}
       />
+      <NoSpendDaysCard transactions={transactions} selectedMonth={selectedMonth} today={today} />
 
       <AddCategoryModal
         isOpen={showAddModal}
