@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { Transaction } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import {
   cadenceFor,
   detectSubscriptions,
@@ -35,6 +36,7 @@ interface SubscriptionsProps {
 }
 
 const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
+  const { currencySymbol, formatExactAmount } = useCurrency();
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editMerchant, setEditMerchant] = useState('');
@@ -164,7 +166,7 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
 
   const copySummary = async () => {
     try {
-      await navigator.clipboard.writeText(formatSubscriptionSummary(subs));
+      await navigator.clipboard.writeText(formatSubscriptionSummary(subs, formatExactAmount));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -213,7 +215,7 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
                 value={newAmount}
                 onChange={(e) => setNewAmount(e.target.value)}
                 className="flex-1 bg-gray-900 border border-gray-600 rounded px-2 py-1 text-sm text-white"
-                placeholder="Amount (₹)"
+                placeholder={`Amount (${currencySymbol})`}
               />
               <input
                 type="number"
@@ -312,7 +314,7 @@ const Subscriptions: React.FC<SubscriptionsProps> = ({ transactions }) => {
                   <div>
                     <p className="text-white font-medium">{sub.merchant}</p>
                     <p className="text-gray-400 text-sm">
-                      ₹{sub.amount.toLocaleString()} •{' '}
+                      {formatExactAmount(sub.amount)} •{' '}
                       {cadenceFor(sub.frequencyDays)?.name ?? `every ${sub.frequencyDays} days`}
                     </p>
                   </div>

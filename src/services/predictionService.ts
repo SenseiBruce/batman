@@ -312,7 +312,8 @@ export class PredictionService {
     static generatePredictiveInsights(
         transactions: Transaction[],
         categories: Category[],
-        selectedMonth: string
+        selectedMonth: string,
+        formatAmount: (amount: number) => string = (amount) => `₹${amount}`
     ): PredictiveInsight[] {
         const insights: PredictiveInsight[] = [];
         const forecasts = this.forecastBudgetExceedance(transactions, categories, selectedMonth);
@@ -325,7 +326,7 @@ export class PredictionService {
                 insights.push({
                     type: 'warning',
                     title: `${forecast.categoryName} Budget Alert`,
-                    message: `You'll likely exceed your budget in ${forecast.daysUntilExceed} days. Consider reducing spending by ₹${Math.round(forecast.exceedAmount! / forecast.daysUntilExceed)} per day.`,
+                    message: `You'll likely exceed your budget in ${forecast.daysUntilExceed} days. Consider reducing spending by ${formatAmount(Math.round(forecast.exceedAmount! / forecast.daysUntilExceed))} per day.`,
                     priority: 'high',
                     actionable: `Reduce daily ${forecast.categoryName} spending`,
                     icon: '⚠️'
@@ -334,7 +335,7 @@ export class PredictionService {
                 insights.push({
                     type: 'warning',
                     title: `${forecast.categoryName} Forecast`,
-                    message: `Predicted to exceed budget by ₹${forecast.exceedAmount} this month.`,
+                    message: `Predicted to exceed budget by ${formatAmount(forecast.exceedAmount!)} this month.`,
                     priority: 'medium',
                     actionable: `Review ${forecast.categoryName} expenses`,
                     icon: '📊'
@@ -369,7 +370,7 @@ export class PredictionService {
             insights.push({
                 type: 'warning',
                 title: 'Unusual Transaction Detected',
-                message: `₹${topAnomaly.amount} at ${topAnomaly.merchant} - ${topAnomaly.reason}`,
+                message: `${formatAmount(topAnomaly.amount)} at ${topAnomaly.merchant} - ${topAnomaly.reason}`,
                 priority: 'medium',
                 icon: '🔍'
             });
@@ -384,7 +385,7 @@ export class PredictionService {
             insights.push({
                 type: 'suggestion',
                 title: 'Savings Opportunity',
-                message: `You're on track to save ₹${Math.round(potentialSavings)} this month!`,
+                message: `You're on track to save ${formatAmount(Math.round(potentialSavings))} this month!`,
                 priority: 'low',
                 actionable: 'Set up a savings goal',
                 icon: '💰'
