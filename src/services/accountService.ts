@@ -90,7 +90,7 @@ export class AccountService {
         const value = Number.isFinite(amount) ? toPaise(amount) : 0;
         if (value <= 0) {
             // Also catches amounts under half a paisa, which round to nothing.
-            throw new Error('Enter an amount of at least ₹0.01.');
+            throw new Error('Enter an amount of at least 0.01.');
         }
         const accounts = await this.getAccounts();
         if (!accounts.some(a => a.id === sourceId) || !accounts.some(a => a.id === destId)) {

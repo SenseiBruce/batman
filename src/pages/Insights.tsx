@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Transaction, Category } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import { Link } from 'react-router-dom';
 import TopMerchants from '../components/TopMerchants';
 import CategoryTrends from '../components/CategoryTrends';
@@ -40,6 +41,7 @@ interface InsightsProps {
 }
 
 const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedMonth, onMonthChange }) => {
+  const { currencySymbol, formatAmount, formatExactAmount } = useCurrency();
   // Interactive chart state
   const [selectedCategory, setSelectedCategory] = useState<string | null>(
     () => loadInsightsSelectedCategory(),
@@ -172,6 +174,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
       expenseChange,
       hasPreviousMonth: prevTotalExpenses > 0,
       topCategories: [...categoryData].sort((a, b) => b.value - a.value).slice(0, 3),
+      formatAmount,
     });
     try {
       await navigator.clipboard.writeText(text);
@@ -336,7 +339,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
               type="button"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(formatExpenses(totalExpenses));
+                  await navigator.clipboard.writeText(formatExpenses(totalExpenses, formatAmount));
                 } catch {
                   /* clipboard may be unavailable */
                 }
@@ -348,7 +351,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
             </button>
           </div>
           <p className="text-2xl font-bold text-white">
-            <AnimatedNumber value={totalExpenses} prefix="₹" duration={1200} />
+            <AnimatedNumber value={totalExpenses} prefix={currencySymbol} duration={1200} />
           </p>
           {!selectedCategory && prevTotalExpenses > 0 && (
             <div className="flex items-center justify-between mt-1">
@@ -391,7 +394,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
               type="button"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(formatBudgetLeft(budgetLeft));
+                  await navigator.clipboard.writeText(formatBudgetLeft(budgetLeft, formatAmount));
                 } catch {
                   /* clipboard may be unavailable */
                 }
@@ -403,7 +406,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
             </button>
           </div>
           <p className="text-2xl font-bold text-white">
-            <AnimatedNumber value={budgetLeft} prefix="₹" duration={1200} delay={100} />
+            <AnimatedNumber value={budgetLeft} prefix={currencySymbol} duration={1200} delay={100} />
           </p>
           <div className="flex items-center justify-between mt-1">
           <p className="text-xs text-gray-400">
@@ -437,7 +440,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
               type="button"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(formatAvgDaily(avgDailySpending));
+                  await navigator.clipboard.writeText(formatAvgDaily(avgDailySpending, formatAmount));
                 } catch {
                   /* clipboard may be unavailable */
                 }
@@ -449,7 +452,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
             </button>
           </div>
           <p className="text-2xl font-bold text-white">
-            <AnimatedNumber value={avgDailySpending} prefix="₹" duration={1200} delay={200} />
+            <AnimatedNumber value={avgDailySpending} prefix={currencySymbol} duration={1200} delay={200} />
           </p>
         </div>
 
@@ -481,13 +484,13 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
           {daysLeft > 0 && budgetLeft > 0 && (
             <div className="flex items-center justify-between mt-1">
             <p className="text-xs text-gray-400">
-              <AnimatedNumber value={budgetLeft / daysLeft} prefix="₹" duration={1000} delay={300} />/day left
+              <AnimatedNumber value={budgetLeft / daysLeft} prefix={currencySymbol} duration={1000} delay={300} />/day left
             </p>
               <button
                 type="button"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(formatRemainingDaily(budgetLeft, daysLeft));
+                    await navigator.clipboard.writeText(formatRemainingDaily(budgetLeft, daysLeft, formatAmount));
                   } catch {
                     /* clipboard may be unavailable */
                   }
@@ -543,6 +546,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
                               dailyAvg,
                               dayOfMonth,
                               daysInMonth: daysInMonthTotal,
+                              formatAmount,
                             }),
                           );
                         } catch {
@@ -556,7 +560,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
                     </button>
                     </div>
                     <p className="text-3xl font-bold text-white mt-1">
-                      <AnimatedNumber value={projectedTotal} prefix="₹" duration={1500} />
+                      <AnimatedNumber value={projectedTotal} prefix={currencySymbol} duration={1500} />
                     </p>
                     <p className="text-xs text-gray-400 mt-1">
                       Forecast based on current spending trend
@@ -617,7 +621,7 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
                   </div>
                 </div>
                 <div className={`font-semibold ${t.type === 'credit' ? 'text-green-400' : 'text-white'}`}>
-                  {t.type === 'credit' ? '+' : '-'}₹{t.amount.toLocaleString()}
+                  {t.type === 'credit' ? '+' : '-'}{formatExactAmount(t.amount)}
                 </div>
               </div>
             );
