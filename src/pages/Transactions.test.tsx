@@ -315,7 +315,7 @@ describe('Transactions page', () => {
         onUpdate={onUpdate}
       />
     );
-    expect(screen.getByText('Not counted')).toBeTruthy();
+    expect(screen.getByText('Not counted', { selector: 'p' })).toBeTruthy();
   });
 
   describe('changing a category', () => {

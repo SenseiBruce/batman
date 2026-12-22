@@ -4,6 +4,7 @@ All notable changes to Jarvis Expense Tracker are documented here.
 
 ## Unreleased
 
+- Transactions has All, Spending, Income and Not counted buttons above the list, to see only your income, only counted spending, or only the payments marked as not spending or income. Export, Copy count and Copy spend follow the choice. Clear Search on an empty list now also resets the filter buttons and fields instead of leaving them showing a filter that is off.
 - The Dashboard has a Bills due soon card: subscriptions due in the next 7 days, soonest first, with Today, Tomorrow or In N days, and their total. A due date that has passed is moved on to the next one, so a plan still shows when Subscriptions was not opened. The card is hidden when nothing is due.
 - Transactions can carry a note. Add one in Add Transaction or Edit transaction (for example what a payment was for); it shows under the merchant in Transactions, the search box finds words in it, and Export adds a Note column. A blank note removes it.
 - The Dashboard has a Cash Flow card: income, spending and what you saved (or overspent) in the month you are looking at, the share of income you kept, and how much more or less you saved than the month before. It uses the same rules as the rest of the app, so a card bill or a move between your own accounts marked as Not spending or income counts as neither. It stays hidden until there is income or spending to show, and reminds you to add income when a month has none.

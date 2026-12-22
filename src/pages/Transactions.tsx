@@ -6,6 +6,7 @@ import SearchFilter, { FilterState } from '../components/SearchFilter';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EditTransactionModal } from '../components/EditTransactionModal';
 import { isNotCounted, isSpending } from '../utils/spending';
+import { matchesKindFilter } from '../utils/transactionKind';
 import { Toast } from '../components/Toast';
 import { NoTransactionsEmpty, NoSearchResultsEmpty } from '../components/EmptyState';
 import { SwipeableItem } from '../components/SwipeableItem';
@@ -85,6 +86,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       dateTo: dates.dateTo,
       amountMin: amounts.amountMin,
       amountMax: amounts.amountMax,
+      kind: '',
     };
   });
 
@@ -280,6 +282,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       if (filters.dateTo && localDay(t.date) > filters.dateTo) return false;
       if (filters.amountMin && t.amount < parseFloat(filters.amountMin)) return false;
       if (filters.amountMax && t.amount > parseFloat(filters.amountMax)) return false;
+      if (!matchesKindFilter(t, filters.kind ?? '')) return false;
 
       // Calendar Date Filter
       if (viewMode === 'calendar' && selectedDate) {
@@ -498,10 +501,10 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       <div className="mt-6">
         <PullToRefresh onRefresh={handleRefresh}>
           {filteredTransactions.length === 0 ? (
-            searchQuery || filters.category || filters.dateFrom || filters.amountMin ? (
+            searchQuery || filters.category || filters.dateFrom || filters.amountMin || filters.kind ? (
               <NoSearchResultsEmpty onClear={() => {
                 setSearchQuery('');
-                setFilters({ category: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' });
+                setFilters({ category: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '', kind: '' });
                 setSelectedDate(null);
               }} />
             ) : (
