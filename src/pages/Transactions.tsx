@@ -26,6 +26,7 @@ import { loadTxDateRange, saveTxDateRange } from '../utils/transactionDateRangeS
 import { loadTxAmountRange, saveTxAmountRange } from '../utils/transactionAmountRangeStorage';
 import { formatVisibleTxCount } from '../utils/visibleTxCount';
 import { formatFilteredSpend } from '../utils/filteredSpend';
+import { matchesKindFilter } from '../utils/transactionKind';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface TransactionsProps {
@@ -84,6 +85,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       dateTo: dates.dateTo,
       amountMin: amounts.amountMin,
       amountMax: amounts.amountMax,
+      kind: '',
     };
   });
 
@@ -286,6 +288,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       if (filters.dateTo && localDay(t.date) > filters.dateTo) return false;
       if (filters.amountMin && t.amount < parseFloat(filters.amountMin)) return false;
       if (filters.amountMax && t.amount > parseFloat(filters.amountMax)) return false;
+      if (!matchesKindFilter(t, filters.kind ?? '')) return false;
 
       // Calendar Date Filter
       if (viewMode === 'calendar' && selectedDate) {
@@ -504,10 +507,10 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       <div className="mt-6">
         <PullToRefresh onRefresh={handleRefresh}>
           {filteredTransactions.length === 0 ? (
-            searchQuery || filters.category || filters.dateFrom || filters.amountMin ? (
+            searchQuery || filters.category || filters.dateFrom || filters.amountMin || filters.kind ? (
               <NoSearchResultsEmpty onClear={() => {
                 setSearchQuery('');
-                setFilters({ category: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' });
+                setFilters({ category: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '', kind: '' });
                 setSelectedDate(null);
               }} />
             ) : (
