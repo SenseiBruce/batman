@@ -105,7 +105,7 @@ const SearchFilter: React.FC<SearchFilterProps> = ({
                         type="text"
                         value={searchQuery}
                         onChange={handleSearchChange}
-                        placeholder="Search by merchant name..."
+                        placeholder="Search merchant, category or note..."
                         className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 pl-10 text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
                     />
                     <svg

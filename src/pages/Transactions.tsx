@@ -27,6 +27,7 @@ import { loadTxDateRange, saveTxDateRange } from '../utils/transactionDateRangeS
 import { loadTxAmountRange, saveTxAmountRange } from '../utils/transactionAmountRangeStorage';
 import { formatVisibleTxCount } from '../utils/visibleTxCount';
 import { formatFilteredSpend } from '../utils/filteredSpend';
+import { matchesTransactionSearch } from '../utils/transactionSearch';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface TransactionsProps {
@@ -272,15 +273,8 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       // Month filter in local time; a date stored without a time keeps its written month
       if (localMonth(t.date) !== selectedMonth) return false;
 
-      // Search query
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase();
-        const matchesSearch =
-          t.merchant.toLowerCase().includes(query) ||
-          t.category.toLowerCase().includes(query) ||
-          t.amount.toString().includes(query);
-        if (!matchesSearch) return false;
-      }
+      // Search query: merchant, category, amount or the user's note
+      if (!matchesTransactionSearch(t, searchQuery)) return false;
 
       // Advanced filters
       if (filters.category && t.category !== filters.category) return false;
@@ -577,6 +571,11 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                                     </svg>
                                   </button>
+                                )}
+                                {tx.note && (
+                                  <p className="text-xs text-gray-400 italic mt-0.5 break-words" title={tx.note}>
+                                    {tx.note}
+                                  </p>
                                 )}
                               </div>
                             </div>
