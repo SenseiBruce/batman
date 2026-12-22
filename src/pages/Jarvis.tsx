@@ -4,6 +4,7 @@ import { SecureStorageService } from '../services/secureStorageService';
 import { loadGeminiKey, saveGeminiKey } from '../services/geminiKeyStore';
 import { HapticService } from '../services/hapticService';
 import { useJarvis } from '../contexts/JarvisContext';
+import { useCurrency } from '../contexts/CurrencyContext';
 
 interface JarvisProps {
   transactions: Transaction[];
@@ -35,6 +36,7 @@ const Jarvis: React.FC<JarvisProps> = ({ transactions }) => {
     sendMessage,
     markResponseAsRead,
   } = useJarvis();
+  const { currencyCode } = useCurrency();
 
   const [apiKey, setApiKey] = useState('');
   const [showKeyInput, setShowKeyInput] = useState(false);
@@ -109,7 +111,7 @@ const Jarvis: React.FC<JarvisProps> = ({ transactions }) => {
     setShowQuickQueries(false);
 
     // Use context to send message (handles background processing)
-    await sendMessage(queryText, transactions, apiKey);
+    await sendMessage(queryText, transactions, apiKey, currencyCode);
   };
 
   const handleQuickQuery = (queryText: string) => {

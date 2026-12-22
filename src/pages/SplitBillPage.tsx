@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { SplitExpense, Friend } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import { SplitStorageService } from '../services/splitStorageService';
 import { SplitService } from '../services/splitService';
 import { motion } from 'framer-motion';
@@ -9,6 +10,7 @@ import { UpiService } from '../services/upiService';
 import { shareText } from '../services/shareService';
 import { buildPaymentReminder, MY_UPI_ID_KEY } from '../utils/paymentReminder';
 import { computeFriendBalances } from '../utils/friendBalances';
+import SettleUpPanel from '../components/SettleUpPanel';
 import toast from 'react-hot-toast';
 
 type RemindFn = (name: string, amount: number, note?: string) => void;
@@ -18,6 +20,7 @@ interface SplitBillPageProps {
 }
 
 const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
+    const { formatExactAmount } = useCurrency();
     const [splits, setSplits] = useState<SplitExpense[]>([]);
     const [friends, setFriends] = useState<Friend[]>([]);
     const [activeTab, setActiveTab] = useState<'splits' | 'friends'>('splits');
@@ -106,7 +109,7 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                     className="bg-gradient-to-br from-green-600 to-green-700 p-4 rounded-xl shadow-lg"
                 >
                     <p className="text-green-100 text-xs mb-1">You'll Get</p>
-                    <p className="text-white text-2xl font-bold">₹{totalOwed.toLocaleString()}</p>
+                    <p className="text-white text-2xl font-bold">{formatExactAmount(totalOwed)}</p>
                     <p className="text-green-100 text-xs mt-1">from friends</p>
                 </motion.div>
 
@@ -117,7 +120,7 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                     className="bg-gradient-to-br from-orange-600 to-orange-700 p-4 rounded-xl shadow-lg"
                 >
                     <p className="text-orange-100 text-xs mb-1">You Owe</p>
-                    <p className="text-white text-2xl font-bold">₹{totalOwing.toLocaleString()}</p>
+                    <p className="text-white text-2xl font-bold">{formatExactAmount(totalOwing)}</p>
                     <p className="text-orange-100 text-xs mt-1">to friends</p>
                 </motion.div>
             </div>
@@ -214,6 +217,7 @@ const SplitBillPage: React.FC<SplitBillPageProps> = ({ onCreateSplit }) => {
                 </div>
             ) : (
                 <div className="space-y-3">
+                    <SettleUpPanel splits={splits} onChanged={loadData} formatAmount={formatExactAmount} />
                     {friends.length === 0 ? (
                         <div className="text-center py-12">
                             <div className="text-6xl mb-4">👥</div>
@@ -237,6 +241,7 @@ const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void; on
     onUpdate,
     onRemind
 }) => {
+    const { formatExactAmount } = useCurrency();
     const unpaidParticipants = split.participants.filter(p => !p.paid);
     const paidCount = split.participants.length - unpaidParticipants.length;
 
@@ -261,7 +266,7 @@ const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void; on
         >
             <div className="flex justify-between items-start mb-3">
                 <div>
-                    <p className="text-white font-medium">₹{split.totalAmount.toLocaleString()}</p>
+                    <p className="text-white font-medium">{formatExactAmount(split.totalAmount)}</p>
                     <p className="text-gray-400 text-sm">{split.splitType} split</p>
                 </div>
                 <span className={`px-2 py-1 text-xs rounded-full ${split.isSettled
@@ -277,7 +282,7 @@ const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void; on
                     <div key={participant.id} className="flex justify-between items-center text-sm bg-gray-900/50 p-2 rounded-lg">
                         <div className="flex-1">
                             <span className="text-gray-300">{participant.name}</span>
-                            <span className="text-white font-medium ml-2">₹{participant.amount.toLocaleString()}</span>
+                            <span className="text-white font-medium ml-2">{formatExactAmount(participant.amount)}</span>
                         </div>
                         {split.paidBy === 'me' && (
                             <button
@@ -300,7 +305,7 @@ const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void; on
                     <div key={participant.id} className="flex justify-between items-center text-sm text-gray-500 p-2">
                         <span>{participant.name}</span>
                         <span className="flex items-center gap-2">
-                            ₹{participant.amount.toLocaleString()}
+                            {formatExactAmount(participant.amount)}
                             <span className="text-green-400">✓ Paid</span>
                         </span>
                     </div>
@@ -316,6 +321,7 @@ const SplitExpenseCard: React.FC<{ split: SplitExpense; onUpdate: () => void; on
 
 // Friend Card Component
 const FriendCard: React.FC<{ friend: Friend; onRemind: RemindFn }> = ({ friend, onRemind }) => {
+    const { formatExactAmount } = useCurrency();
     const balance = SplitService.getOutstandingBalance(friend);
     const balanceText = balance > 0 ? 'owes you' : balance < 0 ? 'you owe' : 'settled up';
     const balanceColor = balance > 0 ? 'text-green-400' : balance < 0 ? 'text-orange-400' : 'text-gray-400';
@@ -333,7 +339,7 @@ const FriendCard: React.FC<{ friend: Friend; onRemind: RemindFn }> = ({ friend, 
                 </div>
                 <div className="flex items-center gap-3">
                     <p className={`text-xl font-bold ${balanceColor}`}>
-                        ₹{Math.abs(balance).toLocaleString()}
+                        {formatExactAmount(Math.abs(balance))}
                     </p>
                     {balance > 0 && (
                         <button

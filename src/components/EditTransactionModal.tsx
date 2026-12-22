@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Category, Transaction } from '../types';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { localDay } from '../utils/localDate';
+import { NOTE_MAX_LENGTH } from '../utils/manualTransaction';
 import {
   TransactionEditEntry,
   applyTransactionEdit,
@@ -170,6 +171,21 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label htmlFor="edit-note" className="block text-sm text-gray-400 mb-1">
+              Note (optional)
+            </label>
+            <input
+              id="edit-note"
+              type="text"
+              maxLength={NOTE_MAX_LENGTH}
+              value={entry.note ?? ''}
+              onChange={(e) => set({ note: e.target.value })}
+              placeholder="e.g. Team lunch, split later"
+              className="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"
+            />
           </div>
 
           <label className="flex items-start gap-3 bg-gray-900 rounded-xl p-3 cursor-pointer">
