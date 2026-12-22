@@ -6,6 +6,8 @@ import { localDay } from './localDate';
 export interface TransactionEditEntry extends ManualEntry {
   /** Not spending or income: a move between own accounts or a card bill. */
   notCounted: boolean;
+  /** The note as typed; blank removes it. */
+  note: string;
 }
 
 export type TransactionEditResult =
@@ -24,6 +26,7 @@ export function entryFromTransaction(tx: Transaction): TransactionEditEntry {
     type: tx.type,
     day: localDay(tx.date),
     notCounted: tx.isTransfer === true,
+    note: tx.note ?? '',
   };
 }
 
@@ -85,6 +88,11 @@ export function applyTransactionEdit(
   } else {
     delete updated.isTransfer;
   }
+  if (checked.transaction.note) {
+    updated.note = checked.transaction.note;
+  } else {
+    delete updated.note;
+  }
 
   const changed =
     updated.amount !== original.amount ||
@@ -92,7 +100,8 @@ export function applyTransactionEdit(
     updated.type !== original.type ||
     updated.category !== original.category ||
     updated.date !== original.date ||
-    (updated.isTransfer === true) !== (original.isTransfer === true);
+    (updated.isTransfer === true) !== (original.isTransfer === true) ||
+    (updated.note ?? '') !== (original.note ?? '');
 
   return { ok: true, transaction: changed ? updated : original, changed };
 }
