@@ -1,5 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { Transaction } from "../types";
+import type { CurrencyCode } from "../contexts/CurrencyContext";
+import { buildJarvisChatContext } from "../utils/jarvisChatContext";
 
 interface Message {
   role: 'user' | 'assistant';
@@ -10,7 +12,8 @@ export const queryJarvis = async (
   query: string,
   transactions: Transaction[],
   apiKey: string,
-  conversationHistory: Message[] = []
+  conversationHistory: Message[] = [],
+  currencyCode: CurrencyCode = 'INR'
 ) => {
   if (!apiKey) {
     throw new Error("API Key is missing");
@@ -18,30 +21,35 @@ export const queryJarvis = async (
 
   const ai = new GoogleGenAI({ apiKey });
 
-  // Prepare context for the AI
-  const transactionSummary = JSON.stringify(transactions.map(t => ({
-    date: new Date(t.date).toLocaleDateString(),
-    merchant: t.merchant,
-    amount: t.amount,
-    category: t.category,
-    type: t.type
-  })));
+  // Prepare context for the AI, counted by the same rules as the rest of the app
+  const context = buildJarvisChatContext(transactions, currencyCode);
+  const { currency } = context;
 
   const systemInstruction = `
     You are Jarvis, a personal financial assistant for an expense tracker app.
-    You have access to the user's transaction history provided below as JSON.
-    
-    User's Transactions:
-    ${transactionSummary}
-    
+    Today is ${context.today}. Dates below are the user's own calendar days (YYYY-MM-DD).
+
+    User's money, as JSON:
+    - "transactions": every transaction, newest first. "kind" says how it counts:
+      "spending" is an expense, "income" is money in, and "not counted" is money the user
+      marked as not spending or income (moved between their own accounts, or a credit card
+      bill whose purchases are already counted).
+    - "monthTotals": spending, income and spending by category for each month, already
+      worked out by the app with these same rules.
+
+    ${JSON.stringify({ transactions: context.transactions, monthTotals: context.monthTotals })}
+
     Rules:
     1. Answer questions about spending, budgets, and trends based ONLY on the provided data.
-    2. Be concise, helpful, and encouraging.
-    3. If the user asks about a specific category or merchant, calculate the totals accurately.
-    4. Suggest insights if you see unusual spending (e.g., "You spent 50% of your budget on Coffee").
-    5. Format currency in INR (₹).
-    6. Keep responses short and conversational (under 100 words unless detailed analysis is asked).
-    7. Remember the conversation context - if the user refers to "that" or "it", check previous messages.
+    2. Never add a "not counted" transaction to spending, income, a category total, a largest
+       expense or a savings figure. Mention one only if the user asks about it or about transfers.
+    3. For a month's spending or income, use "monthTotals" so your figures match the app.
+       For a specific merchant or date range, add up only "spending" (or "income") rows.
+    4. Be concise, helpful, and encouraging.
+    5. Suggest insights if you see unusual spending (e.g., "You spent 50% of your budget on Coffee").
+    6. Format amounts in ${currency.name} (${currency.symbol}).
+    7. Keep responses short and conversational (under 100 words unless detailed analysis is asked).
+    8. Remember the conversation context - if the user refers to "that" or "it", check previous messages.
   `;
 
   try {

@@ -24,7 +24,8 @@ export const PredictionsCard: React.FC<PredictionsCardProps> = ({
   const insights = PredictionService.generatePredictiveInsights(
     transactions,
     categories,
-    selectedMonth
+    selectedMonth,
+    formatAmount
   );
   const forecasts = PredictionService.forecastBudgetExceedance(
     transactions,

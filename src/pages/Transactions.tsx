@@ -6,6 +6,7 @@ import SearchFilter, { FilterState } from '../components/SearchFilter';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EditTransactionModal } from '../components/EditTransactionModal';
 import { isNotCounted, isSpending } from '../utils/spending';
+import { matchesKindFilter } from '../utils/transactionKind';
 import { Toast } from '../components/Toast';
 import { NoTransactionsEmpty, NoSearchResultsEmpty } from '../components/EmptyState';
 import { SwipeableItem } from '../components/SwipeableItem';
@@ -27,6 +28,7 @@ import { loadTxDateRange, saveTxDateRange } from '../utils/transactionDateRangeS
 import { loadTxAmountRange, saveTxAmountRange } from '../utils/transactionAmountRangeStorage';
 import { formatVisibleTxCount } from '../utils/visibleTxCount';
 import { formatFilteredSpend } from '../utils/filteredSpend';
+import { matchesTransactionSearch } from '../utils/transactionSearch';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface TransactionsProps {
@@ -85,6 +87,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       dateTo: dates.dateTo,
       amountMin: amounts.amountMin,
       amountMax: amounts.amountMax,
+      kind: '',
     };
   });
 
@@ -271,15 +274,8 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       // Month filter in local time; a date stored without a time keeps its written month
       if (localMonth(t.date) !== selectedMonth) return false;
 
-      // Search query
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase();
-        const matchesSearch =
-          t.merchant.toLowerCase().includes(query) ||
-          t.category.toLowerCase().includes(query) ||
-          t.amount.toString().includes(query);
-        if (!matchesSearch) return false;
-      }
+      // Search query: merchant, category, amount or the user's note
+      if (!matchesTransactionSearch(t, searchQuery)) return false;
 
       // Advanced filters
       if (filters.category && t.category !== filters.category) return false;
@@ -287,6 +283,7 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       if (filters.dateTo && localDay(t.date) > filters.dateTo) return false;
       if (filters.amountMin && t.amount < parseFloat(filters.amountMin)) return false;
       if (filters.amountMax && t.amount > parseFloat(filters.amountMax)) return false;
+      if (!matchesKindFilter(t, filters.kind ?? '')) return false;
 
       // Calendar Date Filter
       if (viewMode === 'calendar' && selectedDate) {
@@ -507,10 +504,10 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
       <div className="mt-6">
         <PullToRefresh onRefresh={handleRefresh}>
           {filteredTransactions.length === 0 ? (
-            searchQuery || filters.category || filters.dateFrom || filters.amountMin ? (
+            searchQuery || filters.category || filters.dateFrom || filters.amountMin || filters.kind ? (
               <NoSearchResultsEmpty onClear={() => {
                 setSearchQuery('');
-                setFilters({ category: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '' });
+                setFilters({ category: '', dateFrom: '', dateTo: '', amountMin: '', amountMax: '', kind: '' });
                 setSelectedDate(null);
               }} />
             ) : (
@@ -577,6 +574,11 @@ const Transactions: React.FC<TransactionsProps> = ({ transactions, categories, o
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                                     </svg>
                                   </button>
+                                )}
+                                {tx.note && (
+                                  <p className="text-xs text-gray-400 italic mt-0.5 break-words" title={tx.note}>
+                                    {tx.note}
+                                  </p>
                                 )}
                               </div>
                             </div>
