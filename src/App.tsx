@@ -26,7 +26,6 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { PageTransition } from './components/PageTransition';
 import { CreateSplitModal } from './components/CreateSplitModal';
-import { BudgetService } from './services/budgetService';
 import { AccountService } from './services/accountService';
 import { SyncService } from './services/syncService';
 import { AuthService } from './services/authService';
@@ -37,7 +36,13 @@ import { JarvisNotificationBubble } from './components/JarvisNotificationBubble'
 import { Toaster } from 'react-hot-toast';
 import { log } from './utils/logger';
 import { loadSelectedMonth, persistSelectedMonth } from './utils/selectedMonth';
-import { localMonth } from './utils/localDate';
+import { localDay } from './utils/localDate';
+import {
+  applyRollovers,
+  LEGACY_ROLLOVER_MONTH_KEY,
+  ROLLOVER_MARKS_KEY,
+  RolloverMarks,
+} from './utils/budgetRollover';
 
 // ... (existing imports)
 
@@ -224,43 +229,24 @@ const App: React.FC = () => {
     };
   }, []);
 
-  // Handle Budget Rollover on Month Change
+  // Handle budget rollover when a new week, month or year starts
   useEffect(() => {
     const checkRollover = async () => {
       if (!isDataLoaded || categories.length === 0) return;
 
-      const lastRolloverMonth = await SecureStorageService.get<string>('last_rollover_month');
-      const currentMonth = localMonth(new Date());
+      const savedMarks = await SecureStorageService.get<RolloverMarks>(ROLLOVER_MARKS_KEY);
+      const legacyMonth = await SecureStorageService.get<string>(LEGACY_ROLLOVER_MONTH_KEY);
+      const marks: RolloverMarks = savedMarks ?? (legacyMonth ? { monthly: legacyMonth } : {});
+      const result = applyRollovers(categories, transactions, marks, localDay(new Date()));
 
-      if (lastRolloverMonth !== currentMonth) {
-        log.info('App','📅 New month detected, checking for rollovers...');
+      if (result.changed) {
+        setCategories(result.categories);
+        await SecureStorageService.set('categories', result.categories);
+        log.info('App','✅ Rollover amounts updated');
+      }
 
-        // Calculate previous month date range
-        const now = new Date();
-        const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-
-        let hasUpdates = false;
-        const updatedCategories = categories.map(cat => {
-          if (cat.budgetConfig?.rollover) {
-            const spent = BudgetService.calculateSpent(cat, transactions, prevMonthStart, prevMonthEnd);
-            const rolloverAmount = BudgetService.calculateRollover(cat, spent);
-
-            if (rolloverAmount !== (cat.rolloverAmount || 0)) {
-              hasUpdates = true;
-              return { ...cat, rolloverAmount };
-            }
-          }
-          return cat;
-        });
-
-        if (hasUpdates) {
-          setCategories(updatedCategories);
-          await SecureStorageService.set('categories', updatedCategories);
-          log.info('App','✅ Rollover amounts updated');
-        }
-
-        await SecureStorageService.set('last_rollover_month', currentMonth);
+      if (JSON.stringify(result.marks) !== JSON.stringify(savedMarks ?? null)) {
+        await SecureStorageService.set(ROLLOVER_MARKS_KEY, result.marks);
       }
     };
 

@@ -19,17 +19,25 @@ import { AddCategoryModal } from '../components/AddCategoryModal';
 import { CategoryTransactionsModal } from '../components/CategoryTransactionsModal';
 import { DashboardQuickActions } from '../components/DashboardQuickActions';
 import { MerchantLearningService } from '../services/merchantLearningService';
-import { localMonth, monthStart, shiftMonth } from '../utils/localDate';
+import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 import { SecureStorageService } from '../services/secureStorageService';
 import {
   BUDGET_ALERT_STATE_KEY,
   BudgetAlert,
   BudgetAlertState,
-  currentMonth,
+  budgetAlertLevel,
   decideBudgetAlerts,
   recordSentAlerts,
 } from '../utils/budgetAlerts';
 import { isSpending } from '../utils/spending';
+import { monthlyShare, periodNoun } from '../utils/budgetPeriod';
+import {
+  alertsOn,
+  alertThreshold,
+  categoryBudgetView,
+  currentAlertInputs,
+} from '../utils/categoryBudget';
+import { WeeklyBudgetCard } from '../components/WeeklyBudgetCard';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -101,31 +109,25 @@ const Dashboard: React.FC<DashboardProps> = ({
     return tMonth === selectedMonth && isSpending(t);
   });
 
-  const getSpent = (catName: string) =>
-    monthlyTransactions.filter((t) => t.category === catName).reduce((acc, t) => acc + t.amount, 0);
-
-  // Budget alerts: only for the current month, once per category per level.
-  const isCurrentMonth = selectedMonth === currentMonth();
-  const alertKey = isCurrentMonth
-    ? categories
-        .map((cat) => `${cat.id}:${cat.budget}:${cat.alertsEnabled ?? true}:${getSpent(cat.name)}`)
-        .join('|')
-    : '';
+  // Budget alerts: each category for its own current week, month or year,
+  // once per level, whatever month is open.
+  const today = localDay(new Date());
+  const alertInputs = currentAlertInputs(categories, transactions, today);
+  const alertKey = alertInputs
+    .map(
+      (c) =>
+        `${c.id}:${c.periodKey}:${c.budget}:${c.threshold}:${c.alertsEnabled}:${c.spent}`
+    )
+    .join('|');
   useEffect(() => {
-    if (!isCurrentMonth || categories.length === 0) return;
+    if (categories.length === 0) return;
     let cancelled = false;
     const run = async () => {
       const previous = await SecureStorageService.get<BudgetAlertState>(BUDGET_ALERT_STATE_KEY);
       if (cancelled) return;
       const { alerts } = decideBudgetAlerts(
-        categories.map((cat) => ({
-          id: cat.id,
-          name: cat.name,
-          budget: cat.budget,
-          spent: getSpent(cat.name),
-          alertsEnabled: cat.alertsEnabled,
-        })),
-        selectedMonth,
+        alertInputs,
+        localMonth(today),
         previous,
         formatAmount
       );
@@ -135,10 +137,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         if (await scheduleBudgetAlert(alert.title, alert.body).catch(() => false)) sent.push(alert);
       }
       if (sent.length === 0) return;
-      await SecureStorageService.set(
-        BUDGET_ALERT_STATE_KEY,
-        recordSentAlerts(previous, selectedMonth, sent)
-      );
+      await SecureStorageService.set(BUDGET_ALERT_STATE_KEY, recordSentAlerts(previous, sent));
     };
     run().catch(() => undefined);
     return () => {
@@ -150,7 +149,20 @@ const Dashboard: React.FC<DashboardProps> = ({
   const handleSave = (cat: Category) => {
     const newBudget = parseFloat(editAmount);
     if (!isNaN(newBudget) && newBudget >= 0) {
-      onUpdateCategory({ ...cat, budget: newBudget, alertsEnabled: editAlerts });
+      onUpdateCategory({
+        ...cat,
+        budget: newBudget,
+        alertsEnabled: editAlerts,
+        // Keep Budget Settings' Spending Alerts switch in step with this tick.
+        ...(cat.budgetConfig
+          ? {
+              budgetConfig: {
+                ...cat.budgetConfig,
+                alerts: { ...cat.budgetConfig.alerts, enabled: editAlerts },
+              },
+            }
+          : {}),
+      });
     }
     setEditingId(null);
   };
@@ -169,7 +181,8 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const totalBudget = categories.reduce((acc, c) => acc + c.budget, 0);
+  // A weekly or yearly budget counts here for the days of this month.
+  const totalBudget = categories.reduce((acc, c) => acc + monthlyShare(c, selectedMonth), 0);
   const totalSpent = monthlyTransactions.reduce((acc, t) => acc + t.amount, 0);
   const categoryTransactions = selectedCategory
     ? transactions.filter((t) => t.category === selectedCategory.name)
@@ -291,6 +304,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         transactions={monthlyTransactions}
         selectedMonth={selectedMonth}
       />
+      <WeeklyBudgetCard categories={categories} transactions={transactions} today={today} />
       <PredictionsCard
         transactions={transactions}
         categories={categories}
@@ -381,13 +395,23 @@ const Dashboard: React.FC<DashboardProps> = ({
 
       <div className="space-y-4">
         {categories.map((cat) => {
-          const spent = getSpent(cat.name);
-          const percentage = Math.min((spent / cat.budget) * 100, 100);
-          const isOver = spent > cat.budget;
-          const isCritical = spent >= cat.budget * 0.9;
-          const isWarning = spent >= cat.budget * 0.75;
+          const view = categoryBudgetView(cat, transactions, selectedMonth, today);
+          const { spent, budget } = view;
+          const percentage =
+            budget > 0 ? Math.min((spent / budget) * 100, 100) : spent > 0 ? 100 : 0;
+          const level = budgetAlertLevel(spent, budget, alertThreshold(cat));
+          const isOver = spent > budget;
+          const isCritical = !isOver && level === 'critical';
+          const isWarning = !isOver && level === 'warning';
           const isEditing = editingId === cat.id;
-          const alertsEnabled = cat.alertsEnabled ?? true;
+          const alertsEnabled = alertsOn(cat);
+          const noun = periodNoun(view.period);
+          const limitLabel =
+            view.period === 'monthly'
+              ? 'Limit'
+              : view.basis === 'own'
+                ? `This ${noun}'s limit`
+                : `This month's share of the ${view.period} budget`;
 
           let progressColor = 'bg-blue-500';
           if (isOver) progressColor = 'bg-red-500';
@@ -414,7 +438,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                   <div>
                     <p className="text-white font-semibold text-lg">{cat.name}</p>
                     <p className="text-xs text-gray-400">
-                      Spent:{' '}
+                      {view.period !== 'monthly' && view.basis === 'own'
+                        ? `Spent this ${noun}: `
+                        : 'Spent: '}
                       <span className={isOver ? 'text-red-400 font-medium' : 'text-gray-200'}>
                         {formatAmount(spent)}
                       </span>
@@ -464,12 +490,12 @@ const Dashboard: React.FC<DashboardProps> = ({
                   ) : (
                     <div className="flex flex-col items-end">
                       <div className="flex items-center gap-2">
-                        <p className="text-white font-bold text-lg">{formatAmount(cat.budget)}</p>
+                        <p className="text-white font-bold text-lg">{formatAmount(budget)}</p>
                         <button
                           onClick={() => {
                             setEditingId(cat.id);
                             setEditAmount(cat.budget.toString());
-                            setEditAlerts(cat.alertsEnabled ?? true);
+                            setEditAlerts(alertsOn(cat));
                           }}
                           className="text-gray-500 hover:text-blue-400"
                         >
@@ -489,7 +515,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                         </button>
                       </div>
                       <div className="flex items-center gap-1">
-                        <p className="text-xs text-gray-500">Limit</p>
+                        <p className="text-xs text-gray-500">{limitLabel}</p>
                         {!alertsEnabled && (
                           <span className="text-[10px] text-gray-600">(Alerts Off)</span>
                         )}
@@ -508,15 +534,15 @@ const Dashboard: React.FC<DashboardProps> = ({
                 <>
                   {isOver && (
                     <p className="text-red-400 text-xs mt-2 flex items-center gap-1 font-medium">
-                      <span>⚠️</span> Budget exceeded by {formatAmount(spent - cat.budget)}
+                      <span>⚠️</span> Budget exceeded by {formatAmount(spent - budget)}
                     </p>
                   )}
-                  {!isOver && isCritical && (
+                  {isCritical && (
                     <p className="text-orange-400 text-xs mt-2 font-medium flex items-center gap-1">
                       <span>⚠️</span> Critical: {Math.round(percentage)}% used
                     </p>
                   )}
-                  {!isOver && !isCritical && isWarning && (
+                  {isWarning && (
                     <p className="text-yellow-500 text-xs mt-2 font-medium flex items-center gap-1">
                       <span>⚠️</span> Warning: {Math.round(percentage)}% used
                     </p>

@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { formatBudgetAnalysisSummary } from '../utils/budgetAnalysisSummary';
 import { localMonth } from '../utils/localDate';
+import { budgetPeriodOf, monthlyShare } from '../utils/budgetPeriod';
 
 interface BudgetAnalysisCardProps {
   categories: Category[];
@@ -39,7 +40,11 @@ export const BudgetAnalysisCard: React.FC<BudgetAnalysisCardProps> = ({
   // Calculate total budget stats
   const stats = categories.reduce(
     (acc, cat) => {
-      const effectiveBudget = BudgetService.getEffectiveBudget(cat);
+      // A weekly or yearly budget counts for the days of this month.
+      const effectiveBudget =
+        budgetPeriodOf(cat) === 'monthly'
+          ? BudgetService.getEffectiveBudget(cat)
+          : monthlyShare(cat, selectedMonth);
       const spent = BudgetService.calculateSpent(cat, transactions, periodStart, periodEnd);
 
       let safeSpend = 0;

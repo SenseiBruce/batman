@@ -1,6 +1,7 @@
 import { Transaction, Category } from '../types';
 import { localMonth } from '../utils/localDate';
 import { isSpending } from '../utils/spending';
+import { monthlyShare } from '../utils/budgetPeriod';
 
 /**
  * ML-based Prediction Service
@@ -175,12 +176,14 @@ export class PredictionService {
                 )
                 .reduce((sum, t) => sum + t.amount, 0);
 
-            const willExceed = prediction.predictedSpend > category.budget;
+            // A weekly or yearly budget counts for the days of this month.
+            const monthBudget = monthlyShare(category, selectedMonth);
+            const willExceed = prediction.predictedSpend > monthBudget;
 
             let daysUntilExceed: number | undefined;
-            if (willExceed && currentSpend < category.budget) {
+            if (willExceed && currentSpend < monthBudget) {
                 const dailyRate = currentSpend / currentDay;
-                const remainingBudget = category.budget - currentSpend;
+                const remainingBudget = monthBudget - currentSpend;
                 daysUntilExceed = Math.ceil(remainingBudget / dailyRate);
             }
 
@@ -188,9 +191,9 @@ export class PredictionService {
                 categoryName: category.name,
                 currentSpend: Math.round(currentSpend),
                 predictedMonthEnd: Math.round(prediction.predictedSpend),
-                budgetLimit: category.budget,
+                budgetLimit: monthBudget,
                 willExceed,
-                exceedAmount: willExceed ? Math.round(prediction.predictedSpend - category.budget) : undefined,
+                exceedAmount: willExceed ? Math.round(prediction.predictedSpend - monthBudget) : undefined,
                 daysUntilExceed
             });
         });
@@ -374,7 +377,7 @@ export class PredictionService {
 
         // Savings suggestions
         const totalPredicted = predictions.reduce((sum, p) => sum + p.predictedSpend, 0);
-        const totalBudget = categories.reduce((sum, c) => sum + c.budget, 0);
+        const totalBudget = categories.reduce((sum, c) => sum + monthlyShare(c, selectedMonth), 0);
         const potentialSavings = totalBudget - totalPredicted;
 
         if (potentialSavings > 0) {

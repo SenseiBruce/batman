@@ -29,6 +29,8 @@ import {
 } from '../utils/insightsChartType';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 import { isSpending } from '../utils/spending';
+import { monthlyShare } from '../utils/budgetPeriod';
+import { alertsOn } from '../utils/categoryBudget';
 
 interface InsightsProps {
   transactions: Transaction[];
@@ -107,18 +109,19 @@ const Insights: React.FC<InsightsProps> = ({ transactions, categories, selectedM
     }
   ];
 
-  const totalBudget = categories.reduce((acc, c) => acc + c.budget, 0);
+  // A weekly or yearly budget counts for the days of this month.
+  const totalBudget = categories.reduce((acc, c) => acc + monthlyShare(c, selectedMonth), 0);
   const budgetLeft = totalBudget - totalExpenses;
   const budgetProgress = Math.min((totalExpenses / totalBudget) * 100, 100);
 
   // Calculate Alerts for selected month
   const activeAlerts = categories
-    .filter(c => c.alertsEnabled !== false)
+    .filter(c => alertsOn(c))
     .map(c => {
       const spent = transactions
         .filter(t => t.category === c.name && isSpending(t) && localMonth(t.date) === selectedMonth)
         .reduce((acc, t) => acc + t.amount, 0);
-      const percentage = (spent / c.budget) * 100;
+      const percentage = (spent / monthlyShare(c, selectedMonth)) * 100;
       return { ...c, spent, percentage };
     })
     .filter(c => c.percentage >= 75)

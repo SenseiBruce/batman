@@ -1,6 +1,7 @@
 import { Category, Transaction, BudgetConfig } from '../types';
 import { localDay } from '../utils/localDate';
 import { isSpending } from '../utils/spending';
+import { periodRange } from '../utils/budgetPeriod';
 
 /**
  * Service for handling advanced budgeting logic
@@ -64,45 +65,15 @@ export class BudgetService {
      * Get date range for the current budget period
      */
     static getBudgetPeriod(config?: BudgetConfig): { start: Date; end: Date } {
-        const now = new Date();
-        const period = config?.period || 'monthly';
-
-        const start = new Date(now);
-        const end = new Date(now);
-
-        switch (period) {
-            case 'weekly': {
-                // Start of week (Monday)
-                const day = now.getDay();
-                const diff = now.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
-                start.setDate(diff);
-                start.setHours(0, 0, 0, 0);
-
-                // End of week (Sunday)
-                end.setDate(start.getDate() + 6);
-                end.setHours(23, 59, 59, 999);
-                break;
-            }
-
-            case 'yearly':
-                start.setMonth(0, 1);
-                start.setHours(0, 0, 0, 0);
-
-                end.setMonth(11, 31);
-                end.setHours(23, 59, 59, 999);
-                break;
-
-            case 'monthly':
-            default:
-                start.setDate(1);
-                start.setHours(0, 0, 0, 0);
-
-                end.setMonth(start.getMonth() + 1, 0);
-                end.setHours(23, 59, 59, 999);
-                break;
-        }
-
-        return { start, end };
+        // Week = Monday to Sunday. Both ends come from the same day maths, so
+        // a week that crosses the end of a month ends on the right Sunday.
+        const range = periodRange(config?.period || 'monthly', localDay(new Date()));
+        const [sy, sm, sd] = range.start.split('-').map(Number);
+        const [ey, em, ed] = range.end.split('-').map(Number);
+        return {
+            start: new Date(sy, sm - 1, sd, 0, 0, 0, 0),
+            end: new Date(ey, em - 1, ed, 23, 59, 59, 999),
+        };
     }
 
     /**
