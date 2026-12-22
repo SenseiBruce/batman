@@ -18,6 +18,7 @@ import { PredictionsCard } from '../components/PredictionsCard';
 import { AddCategoryModal } from '../components/AddCategoryModal';
 import { CategoryTransactionsModal } from '../components/CategoryTransactionsModal';
 import { DashboardQuickActions } from '../components/DashboardQuickActions';
+import { UpcomingBillsCard } from '../components/UpcomingBillsCard';
 import { MerchantLearningService } from '../services/merchantLearningService';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 import { SecureStorageService } from '../services/secureStorageService';
@@ -311,6 +312,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         selectedMonth={selectedMonth}
       />
       <SmartInsightCard insight={dailyInsight} />
+      <UpcomingBillsCard today={today} />
       <GoalsWidget
         goals={goals}
         onAddGoal={onAddGoal}
