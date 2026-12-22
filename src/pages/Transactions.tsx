@@ -6,6 +6,7 @@ import SearchFilter, { FilterState } from '../components/SearchFilter';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EditTransactionModal } from '../components/EditTransactionModal';
 import { isNotCounted, isSpending } from '../utils/spending';
+import { matchesKindFilter } from '../utils/transactionKind';
 import { Toast } from '../components/Toast';
 import { NoTransactionsEmpty, NoSearchResultsEmpty } from '../components/EmptyState';
 import { SwipeableItem } from '../components/SwipeableItem';
@@ -26,7 +27,6 @@ import { loadTxDateRange, saveTxDateRange } from '../utils/transactionDateRangeS
 import { loadTxAmountRange, saveTxAmountRange } from '../utils/transactionAmountRangeStorage';
 import { formatVisibleTxCount } from '../utils/visibleTxCount';
 import { formatFilteredSpend } from '../utils/filteredSpend';
-import { matchesKindFilter } from '../utils/transactionKind';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 
 interface TransactionsProps {
