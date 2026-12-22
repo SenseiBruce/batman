@@ -7,6 +7,7 @@ import {
   schedulePendingTransactionsAlert,
 } from '../utils/notify';
 import { shareBudgetImage } from '../utils/shareBudget';
+import { PaydayCard } from '../components/PaydayCard';
 import { SmartInsightCard } from '../components/SmartInsightCard';
 import { generateDailyInsight } from '../services/insightService';
 import { AnimatedNumber, AnimatedProgressBar } from '../components/AnimatedNumber';
@@ -302,6 +303,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </header>
 
+      {selectedMonth === today.slice(0, 7) && <PaydayCard transactions={transactions} today={today} />}
       <BudgetAnalysisCard
         categories={categories}
         transactions={monthlyTransactions}
