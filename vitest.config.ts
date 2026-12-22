@@ -26,6 +26,7 @@ export default defineConfig({
         'src/utils/manualTransaction.ts',
         'src/utils/transactionEdit.ts',
         'src/utils/spending.ts',
+        'src/utils/jarvisChatContext.ts',
         'src/utils/budgetPeriod.ts',
         'src/utils/categoryBudget.ts',
         'src/utils/budgetAlerts.ts',
