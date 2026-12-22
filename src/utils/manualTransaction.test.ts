@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ManualEntry, buildManualTransaction } from './manualTransaction';
+import { ManualEntry, NOTE_MAX_LENGTH, buildManualTransaction, cleanNote } from './manualTransaction';
 import { localDay } from './localDate';
 
 // 20:15 local time on 10 March 2026, whatever zone the tests run in.
@@ -97,5 +97,22 @@ describe('buildManualTransaction', () => {
   it('allows a date in an earlier year', () => {
     const result = buildManualTransaction(entry({ day: '2025-12-31' }), 'id1', now);
     expect(result.ok).toBe(true);
+  });
+});
+
+describe('notes on a manual entry', () => {
+  it('keeps a note, tidied', () => {
+    const result = buildManualTransaction(entry({ note: ' Lunch\n with  team ' }), 'id1', now);
+    expect(result.transaction?.note).toBe('Lunch with team');
+  });
+
+  it('stores no note when it is blank', () => {
+    const result = buildManualTransaction(entry({ note: '   ' }), 'id1', now);
+    expect(result.transaction).not.toHaveProperty('note');
+  });
+
+  it('cuts a long note to the longest allowed', () => {
+    expect(cleanNote('a'.repeat(NOTE_MAX_LENGTH + 50))).toHaveLength(NOTE_MAX_LENGTH);
+    expect(cleanNote(undefined)).toBeUndefined();
   });
 });

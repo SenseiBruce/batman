@@ -14,7 +14,8 @@ export interface DailyInsight {
 export const generateDailyInsight = (
     transactions: Transaction[],
     categories: Category[],
-    currentMonth: string
+    currentMonth: string,
+    formatAmount: (amount: number) => string = (amount) => `₹${amount.toLocaleString()}`
 ): DailyInsight => {
     // Filter transactions for current month
     const monthTransactions = transactions.filter(t => {
@@ -123,7 +124,7 @@ export const generateDailyInsight = (
             insights.push({
                 type: 'warning',
                 title: '🔮 Projection Alert',
-                message: `At this rate, you'll exceed your budget by ₹${Math.round(monthlyProjection - totalBudget).toLocaleString()}.`,
+                message: `At this rate, you'll exceed your budget by ${formatAmount(Math.round(monthlyProjection - totalBudget))}.`,
                 icon: '🔮',
                 gradient: 'from-red-600 to-pink-600'
             });
@@ -157,7 +158,7 @@ export const generateDailyInsight = (
         insights.push({
             type: 'tip',
             title: '💡 Smart Tip',
-            message: `Your average transaction is ₹${Math.round(avgTransaction)}. Small savings add up - try reducing by 10%!`,
+            message: `Your average transaction is ${formatAmount(Math.round(avgTransaction))}. Small savings add up - try reducing by 10%!`,
             icon: '💡',
             gradient: 'from-teal-600 to-green-600'
         });

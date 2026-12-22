@@ -40,7 +40,7 @@ describe('buildTransactionsCsv', () => {
     const lines = csv.slice(1).split('\r\n');
     expect(lines).toHaveLength(2);
     expect(lines[1]).toBe(
-      '"2026-08-03","01:15","Cafe Example","Food","250","debit","Line one\nLine two"'
+      '"2026-08-03","01:15","Cafe Example","Food","250","debit","Line one\nLine two",""'
     );
   });
 
@@ -63,5 +63,14 @@ describe('buildTransactionsCsv', () => {
 describe('exportFilename', () => {
   it('uses the local date', () => {
     expect(exportFilename(new Date(2026, 0, 9, 0, 30))).toBe('transactions_2026-01-09.csv');
+  });
+});
+
+describe('note column', () => {
+  it('adds the note in its own last column', () => {
+    const csv = buildTransactionsCsv([tx({ note: 'Team lunch' })]);
+    const [header, row] = csv.slice(1).split('\r\n');
+    expect(header.endsWith('"Description","Note"')).toBe(true);
+    expect(row.endsWith('"","Team lunch"')).toBe(true);
   });
 });
