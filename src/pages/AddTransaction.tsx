@@ -9,6 +9,8 @@ import { Transaction, Category, TransactionType } from '../types';
 
 import { DEFAULT_CATEGORIES } from '../constants';
 import { useCurrency } from '../contexts/CurrencyContext';
+import { QuickPicks } from '../components/QuickPicks';
+import { QuickPick } from '../utils/quickPicks';
 
 interface AddTransactionProps {
   onAdd: (t: Transaction) => void;
@@ -20,7 +22,7 @@ interface AddTransactionProps {
 const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, transactions = [] }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { currencySymbol } = useCurrency();
+  const { currencySymbol, formatAmount } = useCurrency();
   const state = location.state as { initialAmount?: number, initialMerchant?: string, initialCategory?: string } | null;
 
   const [mode, setMode] = useState<'manual' | 'sms'>(state ? 'manual' : 'sms');
@@ -103,6 +105,15 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
     navigate('/');
   };
 
+  // Fill the form from an entry added before; the date stays as picked.
+  const applyPick = (pick: QuickPick) => {
+    setType(pick.type);
+    setAmount(String(pick.amount));
+    setMerchant(pick.merchant);
+    if (categories.some(c => c.name === pick.category)) setCategory(pick.category);
+    setError(null);
+  };
+
   const sampleSms = "Rs 450 debited from A/c XX1234 at SWIGGY on 23-Nov-25. Avl Bal Rs 12000";
 
   return (
@@ -165,6 +176,13 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
         </div>
       ) : (
         <form onSubmit={handleManualSubmit} noValidate className="space-y-4">
+          <QuickPicks
+            transactions={transactions}
+            today={today}
+            formatAmount={formatAmount}
+            onPick={applyPick}
+          />
+
           <div className="bg-gray-800 p-1 rounded-lg flex" role="group" aria-label="Transaction type">
             <button
               type="button"
