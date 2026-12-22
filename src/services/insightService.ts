@@ -1,6 +1,7 @@
 import { Transaction, Category } from '../types';
 import { localDay, localMonth, monthStart, shiftMonth } from '../utils/localDate';
 import { isSpending } from '../utils/spending';
+import { monthlyShare } from '../utils/budgetPeriod';
 
 export interface DailyInsight {
     type: 'success' | 'warning' | 'info' | 'tip';
@@ -32,7 +33,8 @@ export const generateDailyInsight = (
     // Calculate totals
     const currentTotal = monthTransactions.reduce((sum, t) => sum + t.amount, 0);
     const prevTotal = prevMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
-    const totalBudget = categories.reduce((sum, c) => sum + c.budget, 0);
+    // A weekly or yearly budget counts for the days of this month.
+    const totalBudget = categories.reduce((sum, c) => sum + monthlyShare(c, currentMonth), 0);
 
     // Get current week transactions (last 7 days)
     const now = new Date();

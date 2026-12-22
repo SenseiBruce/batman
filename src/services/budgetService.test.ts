@@ -122,6 +122,19 @@ describe('BudgetService.getBudgetPeriod', () => {
     expect(end.getDay()).toBe(0);
   });
 
+  it('ends a week that crosses a month end on the right Sunday', () => {
+    // Sunday 1 Nov 2026, local noon: the week ran Monday 26 Oct to that Sunday.
+    vi.setSystemTime(new Date(2026, 10, 1, 12));
+    const { start, end } = BudgetService.getBudgetPeriod({
+      period: 'weekly',
+      rollover: false,
+      alerts: { enabled: false, threshold: 80 },
+    });
+    expect([start.getFullYear(), start.getMonth(), start.getDate()]).toEqual([2026, 9, 26]);
+    expect([end.getFullYear(), end.getMonth(), end.getDate()]).toEqual([2026, 10, 1]);
+    expect(end.getHours()).toBe(23);
+  });
+
   it('returns Jan 1–Dec 31 for yearly period', () => {
     const { start, end } = BudgetService.getBudgetPeriod({
       period: 'yearly',

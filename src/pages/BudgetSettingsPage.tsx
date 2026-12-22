@@ -3,6 +3,17 @@ import { Category, BudgetConfig } from '../types';
 import { BudgetService } from '../services/budgetService';
 import { HapticService } from '../services/hapticService';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useCurrency } from '../contexts/CurrencyContext';
+import { alertsOn, alertThreshold } from '../utils/categoryBudget';
+import { budgetPeriodOf } from '../utils/budgetPeriod';
+
+const PERIOD_LABEL = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' } as const;
+const PER_PERIOD = { weekly: 'per week', monthly: 'per month', yearly: 'per year' } as const;
+const PERIOD_HINT = {
+    weekly: 'Tracked Monday to Sunday, with its own Weekly Budget card on the Dashboard.',
+    monthly: 'Tracked for each calendar month.',
+    yearly: 'Tracked from 1 January to 31 December.',
+} as const;
 
 interface BudgetSettingsPageProps {
     categories: Category[];
@@ -16,6 +27,7 @@ const BudgetSettingsPage: React.FC<BudgetSettingsPageProps> = ({
     onBack
 }) => {
     const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+    const { formatAmount } = useCurrency();
 
     return (
         <div className="pb-24 pt-6 px-4 max-w-lg mx-auto min-h-screen bg-gray-900">
@@ -46,7 +58,7 @@ const BudgetSettingsPage: React.FC<BudgetSettingsPageProps> = ({
                             <div className="text-left">
                                 <p className="text-white font-medium">{category.name}</p>
                                 <p className="text-gray-400 text-sm">
-                                    ₹{category.budget.toLocaleString()} • {category.budgetConfig?.period || 'Monthly'}
+                                    {formatAmount(category.budget)} • {PERIOD_LABEL[budgetPeriodOf(category)]}
                                 </p>
                             </div>
                         </div>
@@ -90,16 +102,29 @@ const BudgetConfigModal: React.FC<BudgetConfigModalProps> = ({
     onClose,
     onSave
 }) => {
+    const { currencySymbol } = useCurrency();
     const [budget, setBudget] = useState(category.budget.toString());
-    const [config, setConfig] = useState<BudgetConfig>(
-        category.budgetConfig || BudgetService.getDefaultConfig()
-    );
+    // Start from what the category really does today, so a category that was
+    // never set up here shows its real alert state and level.
+    const [config, setConfig] = useState<BudgetConfig>(() => {
+        const base = category.budgetConfig || BudgetService.getDefaultConfig();
+        return {
+            ...base,
+            period: budgetPeriodOf(category),
+            alerts: { enabled: alertsOn(category), threshold: alertThreshold(category) },
+        };
+    });
 
     const handleSave = () => {
+        const periodChanged = config.period !== budgetPeriodOf(category);
         onSave({
             ...category,
             budget: parseFloat(budget) || 0,
-            budgetConfig: config
+            // The Dashboard's Alerts tick follows this switch.
+            alertsEnabled: config.alerts.enabled,
+            budgetConfig: config,
+            // An amount carried over from another kind of period doesn't fit the new one.
+            ...(periodChanged ? { rolloverAmount: 0 } : {}),
         });
         HapticService.success();
     };
@@ -123,9 +148,11 @@ const BudgetConfigModal: React.FC<BudgetConfigModalProps> = ({
                 <div className="space-y-6">
                     {/* Budget Amount */}
                     <div>
-                        <label className="block text-gray-400 text-sm mb-2">Budget Amount</label>
+                        <label className="block text-gray-400 text-sm mb-2">
+                            Budget Amount ({PER_PERIOD[config.period]})
+                        </label>
                         <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">₹</span>
+                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">{currencySymbol}</span>
                             <input
                                 type="number"
                                 value={budget}
@@ -152,6 +179,7 @@ const BudgetConfigModal: React.FC<BudgetConfigModalProps> = ({
                                 </button>
                             ))}
                         </div>
+                        <p className="text-gray-500 text-xs mt-2">{PERIOD_HINT[config.period]}</p>
                     </div>
 
                     {/* Rollover Toggle */}
@@ -180,7 +208,7 @@ const BudgetConfigModal: React.FC<BudgetConfigModalProps> = ({
                             <div>
                                 <p className="text-white font-medium">Spending Alerts</p>
                                 <p className="text-gray-400 text-xs mt-1">
-                                    Get notified when nearing limit
+                                    Get notified at the alert threshold, at 90% and when over the {config.period === 'weekly' ? 'week' : config.period === 'yearly' ? 'year' : 'month'}'s budget
                                 </p>
                             </div>
                             <button
