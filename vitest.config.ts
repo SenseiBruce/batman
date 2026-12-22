@@ -31,6 +31,8 @@ export default defineConfig({
         'src/utils/budgetAlerts.ts',
         'src/utils/budgetRollover.ts',
         'src/components/WeeklyBudgetCard.tsx',
+        'src/utils/cashFlow.ts',
+        'src/components/CashFlowCard.tsx',
         'src/utils/sameMerchant.ts',
         'src/utils/subscriptionSummary.ts',
         'src/utils/goalsSummary.ts',

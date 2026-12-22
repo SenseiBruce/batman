@@ -38,6 +38,7 @@ import {
   currentAlertInputs,
 } from '../utils/categoryBudget';
 import { WeeklyBudgetCard } from '../components/WeeklyBudgetCard';
+import { CashFlowCard } from '../components/CashFlowCard';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -305,6 +306,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         selectedMonth={selectedMonth}
       />
       <WeeklyBudgetCard categories={categories} transactions={transactions} today={today} />
+      <CashFlowCard transactions={transactions} selectedMonth={selectedMonth} />
       <PredictionsCard
         transactions={transactions}
         categories={categories}
