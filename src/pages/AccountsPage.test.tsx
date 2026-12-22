@@ -2,6 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Account } from '../types';
 
+vi.mock('../contexts/CurrencyContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../contexts/CurrencyContext')>();
+  return {
+    ...actual,
+    useCurrency: () => ({
+      currencyCode: 'INR',
+      currencySymbol: '₹',
+      setCurrency: async () => {},
+      formatAmount: (n: number) => actual.formatMoney(n, 'INR'),
+      formatExactAmount: (n: number) => actual.formatMoney(n, 'INR', 2),
+    }),
+  };
+});
+
 const { store } = vi.hoisted(() => ({ store: new Map<string, unknown>() }));
 
 vi.mock('framer-motion', () => ({

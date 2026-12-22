@@ -98,7 +98,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [pendingTransactions.length]);
 
-  const dailyInsight = generateDailyInsight(transactions, categories, selectedMonth);
+  const dailyInsight = generateDailyInsight(transactions, categories, selectedMonth, formatAmount);
 
   const formatMonth = (isoMonth: string) => {
     const date = monthStart(isoMonth);
