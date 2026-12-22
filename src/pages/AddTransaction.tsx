@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { parseSms, generateId } from '../utils/parser';
 import { parseSmsToTransaction } from '../services/smsService';
-import { buildManualTransaction } from '../utils/manualTransaction';
+import { NOTE_MAX_LENGTH, buildManualTransaction } from '../utils/manualTransaction';
 import { localDay } from '../utils/localDate';
 import { dedupeTransactions } from '../utils/transactionDedup';
 import { Transaction, Category, TransactionType } from '../types';
@@ -37,6 +37,7 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
   );
   const [type, setType] = useState<TransactionType>('debit');
   const [day, setDay] = useState(today);
+  const [note, setNote] = useState('');
 
   const switchMode = (next: 'manual' | 'sms') => {
     setMode(next);
@@ -92,7 +93,7 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const result = buildManualTransaction(
-      { amount, merchant, category, type, day },
+      { amount, merchant, category, type, day, note },
       generateId()
     );
     if (!result.ok) {
@@ -243,6 +244,19 @@ const AddTransaction: React.FC<AddTransactionProps> = ({ onAdd, categories, tran
                 <option key={c.id} value={c.name}>{c.icon} {c.name}</option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label htmlFor="add-note" className="block text-sm text-gray-400 mb-1">Note (optional)</label>
+            <input
+              id="add-note"
+              type="text"
+              maxLength={NOTE_MAX_LENGTH}
+              value={note}
+              onChange={e => setNote(e.target.value)}
+              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"
+              placeholder="e.g. Birthday gift"
+            />
           </div>
 
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}

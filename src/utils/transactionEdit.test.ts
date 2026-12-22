@@ -28,7 +28,14 @@ describe('entryFromTransaction', () => {
       type: 'debit',
       day: '2026-03-08',
       notCounted: false,
+      note: '',
     });
+  });
+
+  it('fills in a saved note', () => {
+    expect(entryFromTransaction({ ...smsTx, note: 'Dinner with team' }).note).toBe(
+      'Dinner with team'
+    );
   });
 
   it('reads a date stored without a time as that day', () => {
@@ -144,5 +151,23 @@ describe('applyTransactionEdit', () => {
     const plain = { ...smsTx, isTransfer: false };
     const result = applyTransactionEdit(plain, entryFromTransaction(plain), now);
     expect(result.changed).toBe(false);
+  });
+
+  it('adds, changes and removes a note', () => {
+    const added = applyTransactionEdit(
+      smsTx,
+      { ...entryFromTransaction(smsTx), note: '  Dinner   with team ' },
+      now
+    );
+    expect(added.changed).toBe(true);
+    expect(added.transaction?.note).toBe('Dinner with team');
+
+    const withNote = added.transaction!;
+    const same = applyTransactionEdit(withNote, entryFromTransaction(withNote), now);
+    expect(same.changed).toBe(false);
+
+    const removed = applyTransactionEdit(withNote, { ...entryFromTransaction(withNote), note: '  ' }, now);
+    expect(removed.changed).toBe(true);
+    expect(removed.transaction).not.toHaveProperty('note');
   });
 });

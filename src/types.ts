@@ -25,6 +25,7 @@ export interface Transaction {
   transferAccountId?: string; // For transfers: the destination account
   isTransfer?: boolean;
   isPending?: boolean; // If true, requires user review
+  note?: string; // The user's own note, e.g. what a payment was for
 }
 
 export interface BudgetConfig {

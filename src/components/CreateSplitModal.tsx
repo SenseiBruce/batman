@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Transaction, SplitExpense, SplitParticipant } from '../types';
+import { useCurrency } from '../contexts/CurrencyContext';
 import { SplitService } from '../services/splitService';
 import { SplitStorageService } from '../services/splitStorageService';
 import { HapticService } from '../services/hapticService';
@@ -16,6 +17,7 @@ export const CreateSplitModal: React.FC<CreateSplitModalProps> = ({
     onClose,
     transactions
 }) => {
+    const { formatExactAmount } = useCurrency();
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
     const [splitType, setSplitType] = useState<'equal' | 'custom'>('equal');
@@ -164,7 +166,7 @@ export const CreateSplitModal: React.FC<CreateSplitModalProps> = ({
                                             <p className="text-white font-medium">{tx.merchant}</p>
                                             <p className="text-gray-400 text-sm">{tx.category}</p>
                                         </div>
-                                        <p className="text-white font-bold">₹{tx.amount.toLocaleString()}</p>
+                                        <p className="text-white font-bold">{formatExactAmount(tx.amount)}</p>
                                     </div>
                                 </button>
                             ))}
@@ -175,7 +177,7 @@ export const CreateSplitModal: React.FC<CreateSplitModalProps> = ({
                         <div className="space-y-4">
                             <div className="bg-gray-800 p-4 rounded-xl">
                                 <p className="text-gray-400 text-sm">Total Amount</p>
-                                <p className="text-white text-2xl font-bold">₹{selectedTransaction.amount.toLocaleString()}</p>
+                                <p className="text-white text-2xl font-bold">{formatExactAmount(selectedTransaction.amount)}</p>
                             </div>
 
                             <div className="flex gap-2 bg-gray-800 p-1 rounded-lg">
@@ -268,7 +270,7 @@ export const CreateSplitModal: React.FC<CreateSplitModalProps> = ({
                             <div className="bg-gray-800 p-4 rounded-xl space-y-3">
                                 <div className="flex justify-between">
                                     <span className="text-gray-400">Total</span>
-                                    <span className="text-white font-bold">₹{selectedTransaction.amount.toLocaleString()}</span>
+                                    <span className="text-white font-bold">{formatExactAmount(selectedTransaction.amount)}</span>
                                 </div>
                                 {participantNames.filter(n => n.trim()).map((name, index) => {
                                     const amount = splitType === 'equal'
@@ -277,7 +279,7 @@ export const CreateSplitModal: React.FC<CreateSplitModalProps> = ({
                                     return (
                                         <div key={index} className="flex justify-between">
                                             <span className="text-gray-300">{name}</span>
-                                            <span className="text-white">₹{amount.toLocaleString()}</span>
+                                            <span className="text-white">{formatExactAmount(amount)}</span>
                                         </div>
                                     );
                                 })}

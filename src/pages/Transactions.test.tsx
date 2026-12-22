@@ -163,7 +163,7 @@ describe('Transactions page', () => {
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Search by merchant name...'), {
+    fireEvent.change(screen.getByPlaceholderText('Search merchant, category or note...'), {
       target: { value: 'Swiggy' },
     });
     await waitFor(() => {
@@ -372,5 +372,27 @@ describe('Transactions page', () => {
       expect(onBulkUpdate).not.toHaveBeenCalled();
       expect(screen.queryByText(/Also move/)).toBeNull();
     });
+  });
+
+  it('shows a note under the transaction and finds it by a word in the note', async () => {
+    localStorage.clear();
+    const noted: Transaction = { ...sampleTx, id: 'n1', merchant: 'Cafe Example', note: 'Team lunch' };
+    render(
+      <Transactions
+        transactions={[sampleTx, noted]}
+        categories={categories}
+        onDelete={vi.fn()}
+        onAdd={vi.fn()}
+        onBulkAdd={onBulkAdd}
+      />
+    );
+    expect(screen.getByText('Team lunch')).toBeTruthy();
+    expect(screen.getByText('Swiggy')).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText('Search merchant, category or note...'), {
+      target: { value: 'lunch' },
+    });
+    await waitFor(() => expect(screen.queryByText('Swiggy')).toBeNull());
+    expect(screen.getByText('Cafe Example')).toBeTruthy();
   });
 });
