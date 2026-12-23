@@ -21,7 +21,8 @@ describe('UpiService', () => {
   it('leaves out an empty payee instead of sending pa=', () => {
     const link = UpiService.generateUpiLink(10, 'Kai');
     expect(link).not.toContain('pa=');
-    expect(link).toContain('tn=Split+expense+settlement');
+    expect(link).toContain('tn=Split%20expense%20settlement');
+    expect(UpiService.generateUpiLink(10, 'A + B')).toContain('pn=A%20%2B%20B');
   });
 
   it('accepts UPI IDs and rejects other text', () => {
