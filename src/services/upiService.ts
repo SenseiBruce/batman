@@ -21,7 +21,8 @@ export class UpiService {
         params.set('cu', 'INR'); // Currency
         params.set('tn', note || 'Split expense settlement'); // Transaction note
 
-        return `upi://pay?${params.toString()}`;
+        // Some UPI apps show a "+" as typed, so send spaces as %20. A real "+" is already %2B.
+        return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
     }
 
     /**
